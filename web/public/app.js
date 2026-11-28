@@ -167,7 +167,7 @@
       'Vracej VÝHRADNĚ text a tabulky: odstavce, odrážky, číslované seznamy, tučné zvýraznění a tabulky v Markdownu (| sloupec | sloupec |, s řádkem oddělovače). Nikdy nepiš programový kód, bloky kódu (```), HTML, vzorce LaTeX, obrázky, grafy, diagramy ani emoji. Data, která by šla do grafu nebo souboru, dej do tabulky. Buňky tabulek drž krátké, bez odrážek a zalomení řádků, čísla bez jednotek v buňce (jednotku dej do záhlaví sloupce).',
       delka,
       web
-        ? `Před odpovědí vyhledej informace na webu (hledej česky i anglicky, upřednostni oficiální, odborné a aktuální zdroje). Každé konkrétní tvrzení, číslo, datum a předpis podlož zdrojem z výsledků hledání. ${a.zdroje ? 'Citace drž u jednotlivých tvrzení, ne souhrnně na konci.' : ''} Když se zdroje rozcházejí, uveď to. Nevymýšlej odkazy.`
+        ? `${N.cz ? 'Uživatel je z Česka: hledej primárně česky a upřednostni české zdroje, české předpisy (ČSN, zákony, vyhlášky) a české ceny; zahraniční zdroje použij, když české nestačí. ' : ''}Před odpovědí vyhledej informace na webu (hledej česky i anglicky, upřednostni oficiální, odborné a aktuální zdroje). Každé konkrétní tvrzení, číslo, datum a předpis podlož zdrojem z výsledků hledání. ${a.zdroje ? 'Citace drž u jednotlivých tvrzení, ne souhrnně na konci.' : ''} Když se zdroje rozcházejí, uveď to. Nevymýšlej odkazy.`
         : 'Hledání na webu je vypnuté. Odpovídej z vlastních znalostí; u údajů, které se mohly změnit (ceny, předpisy, osoby ve funkcích), upozorni, že je třeba je ověřit.',
       'Úplně na konec přidej samostatný řádek přesně v tomto tvaru: SOUVISEJICI: dotaz 1 | dotaz 2 | dotaz 3 | dotaz 4 – navazující dotazy, které by uživatele mohly zajímat.',
     ].filter(Boolean).join('\n');
@@ -361,7 +361,7 @@
       const celeOdpoved = v.tab === 'odpoved';
       const prehledBloky = celeOdpoved ? S.parseMd(R.md === '' ? '' : v.text.replace(/\n?\s*SOUVISEJICI:.*$/is, '')) : R.uvod;
       const dlouhy = !celeOdpoved && !v.rozbaleno && !v.bezi && JSON.stringify(R.uvod).length > 1400;
-      h += `<div class="prehled"><div class="hl"><span class="hvezda">✦</span>AI přehled<small>${esc(N.agent.jmeno || '')}</small></div>${hledamHtml}
+      if (!(v.chyba && !v.text && !v.bezi)) h += `<div class="prehled"><div class="hl"><span class="hvezda">✦</span>AI přehled<small>${esc(N.agent.jmeno || '')}</small></div>${hledamHtml}
         <div class="text${dlouhy ? ' zkraceny' : ''}${v.bezi && (celeOdpoved || !R.sekce.length) ? ' kurzor' : ''}">${blokyHtml(prehledBloky)}</div>
         ${dlouhy ? '<div class="vice"><button id="btnVice">Zobrazit více ⌄</button></div>' : ''}
         ${!v.bezi && v.text ? `<div class="akce"><button id="btnKopie">⧉ Kopírovat odpověď</button><button id="btnZnovu">↻ Znovu</button><button id="btnPodrobne">＋ Podrobněji</button></div>` : ''}</div>`;

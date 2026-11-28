@@ -72,7 +72,7 @@ export default {
         const povolene = domeny(vstup.web.allowed_domains), blokovane = domeny(vstup.web.blocked_domains);
         if (povolene.length) nastroj.allowed_domains = povolene;
         else if (blokovane.length) nastroj.blocked_domains = blokovane;
-        if (vstup.web.cz) nastroj.user_location = { type: 'approximate', country: 'CZ', city: 'Prague', region: 'Prague', timezone: 'Europe/Prague' };
+        // Pozn.: user_location s country „CZ“ API nepodporuje – preference Česka se řeší pokynem v system promptu.
         telo.tools = [nastroj];
       }
 
