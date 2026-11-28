@@ -1,0 +1,40 @@
+name: Nasazení na Cloudflare (ai + web)
+
+on:
+  push:
+    branches: [main]
+    paths: ['ai/**', 'web/**', '.github/workflows/cloudflare.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: cloudflare
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Chybí token
+        if: env.CLOUDFLARE_API_TOKEN == ''
+        run: |
+          echo "::warning::V repozitáři chybí secret CLOUDFLARE_API_TOKEN – nasazení přeskočeno. Návod je v ai/NAVOD.md."
+
+      - uses: actions/setup-node@v4
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        with:
+          node-version: 22
+
+      # Nejdřív AI pracoviště – web na něj odkazuje přes service binding
+      - name: Nasadit ai.pushbutton.cz
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: ai
+        run: npx --yes wrangler@4 deploy
+
+      - name: Nasadit pushbutton.cz
+        if: env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: web
+        run: npx --yes wrangler@4 deploy
