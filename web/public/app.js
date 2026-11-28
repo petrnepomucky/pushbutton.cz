@@ -1,4 +1,4 @@
-// pushbutton.cz — vyhledávání s vlastní AI (odpovědi podložené zdroji z webu)
+// pushbutton.cz — AI chat s pamětí vyřešených úloh (vše uložené v prohlížeči)
 (function () {
   'use strict';
   const S = window.Sablona;
@@ -17,100 +17,109 @@
     set(k, v) { try { sessionStorage.setItem(k, v); } catch {} },
     del(k) { try { sessionStorage.removeItem(k); } catch {} },
   };
-  // IndexedDB pro větší soubory (logo, podklady k brandingu)
   const DB = (() => {
     let db;
     const otevri = () => db || (db = new Promise((ok, ko) => {
-      const r = indexedDB.open('pushbutton', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('soubory', { keyPath: 'id' });
+      const r = indexedDB.open('pushbutton', 2);
+      r.onupgradeneeded = () => {
+        const d = r.result;
+        if (!d.objectStoreNames.contains('soubory')) d.createObjectStore('soubory', { keyPath: 'id' });
+        if (!d.objectStoreNames.contains('ulohy')) d.createObjectStore('ulohy', { keyPath: 'id' });
+      };
       r.onsuccess = () => ok(r.result); r.onerror = () => ko(r.error);
     }));
-    const tx = async (rezim, fn) => { const d = await otevri(); return new Promise((ok, ko) => { const t = d.transaction('soubory', rezim); const v = fn(t.objectStore('soubory')); t.oncomplete = () => ok(v && v.result); t.onerror = () => ko(t.error); }); };
+    const tx = async (store, rezim, fn) => { const d = await otevri(); return new Promise((ok, ko) => { const t = d.transaction(store, rezim); const v = fn(t.objectStore(store)); t.oncomplete = () => ok(v && v.result); t.onerror = () => ko(t.error); }); };
     return {
-      vse: () => tx('readonly', (s) => s.getAll()).catch(() => []),
-      uloz: (o) => tx('readwrite', (s) => s.put(o)),
-      smaz: (id) => tx('readwrite', (s) => s.delete(id)),
-      vymaz: () => tx('readwrite', (s) => s.clear()),
+      vse: (s) => tx(s, 'readonly', (o) => o.getAll()).catch(() => []),
+      uloz: (s, x) => tx(s, 'readwrite', (o) => o.put(x)),
+      smaz: (s, id) => tx(s, 'readwrite', (o) => o.delete(id)),
+      vymaz: (s) => tx(s, 'readwrite', (o) => o.clear()),
     };
   })();
 
+  // ───────── nastavení ─────────
   const AGENTI = {
-    obecny: { nazev: 'Obecný asistent', jmeno: 'Pushbutton', ton: 'vecny', role: 'Jsi chytrý a přesný asistent vyhledávače. Odpovídáš srozumitelně, k věci a ověřuješ fakta ve zdrojích.' },
-    technik: { nazev: 'Technik správy nemovitostí', jmeno: 'Pushbutton Technik', ton: 'technicky', role: 'Jsi zkušený technik správy nemovitostí v Česku. Rozumíš stavebním konstrukcím, TZB, elektroinstalacím, revizím, BOZP, ČSN normám, stavebnímu zákonu a zadávání veřejných zakázek (ZZVZ). Uváděj konkrétní normy, paragrafy a postupy. Upozorni na povinné revize a lhůty.' },
-    reserse: { nazev: 'Rešeršér', jmeno: 'Pushbutton Rešerše', ton: 'formalni', role: 'Jsi pečlivý rešeršér. Porovnáváš více nezávislých zdrojů, upozorňuješ na rozpory mezi nimi a odlišuješ fakta od názorů. U čísel a dat vždy uveď zdroj a jeho datum.' },
-    znacka: { nazev: 'Copywriter značky', jmeno: 'Pushbutton Copy', ton: 'pratelsky', role: 'Jsi copywriter, který píše texty přesně podle přiložených podkladů ke značce (tón, slovník, claim, barvy). Fakta o světě ověřuješ na webu, styl bereš z brandingu.' },
+    obecny: { nazev: 'Obecný asistent', jmeno: 'Pushbutton', ton: 'vecny', role: 'Jsi chytrý a přesný pracovní asistent. Odpovídáš srozumitelně a k věci, počítáš pečlivě a nevymýšlíš si údaje.' },
+    technik: { nazev: 'Technik správy nemovitostí', jmeno: 'Pushbutton Technik', ton: 'technicky', role: 'Jsi zkušený technik správy nemovitostí v Česku. Rozumíš stavebním konstrukcím, TZB, elektroinstalacím, revizím, BOZP, ČSN normám, stavebnímu zákonu a zadávání veřejných zakázek (ZZVZ). Uváděj konkrétní normy, paragrafy a postupy a upozorni na povinné revize a lhůty.' },
+    rozpoctar: { nazev: 'Rozpočtář', jmeno: 'Pushbutton Rozpočty', ton: 'technicky', role: 'Jsi stavební rozpočtář. Sestavuješ položkové rozpočty a výkazy výměr v tabulkách (Poř. | Popis | MJ | Množství | Jedn. cena | Celkem), počítáš pečlivě, uvádíš ceny bez DPH a rekapitulaci s DPH 21 %. Ceny označ jako orientační.' },
+    znacka: { nazev: 'Copywriter značky', jmeno: 'Pushbutton Copy', ton: 'pratelsky', role: 'Jsi copywriter, který píše texty přesně podle podkladů ke značce (tón, slovník, claim).' },
   };
   const TONY = { vecny: 'věcný a stručný', pratelsky: 'přátelský a srozumitelný', formalni: 'formální a profesionální', technicky: 'odborný, technický, s přesnou terminologií' };
+  const MODELY = { 'claude-haiku-5-5': 'Rychlý', 'claude-sonnet-5-5': 'Standard', 'claude-opus-5-5': 'Přesný' };
 
   const VYCHOZI = {
-    model: 'claude-sonnet-5-5', web: true, maxHledani: 5, cz: true, povolene: '', blokovane: '', delka: 'standard', jazyk: 'cs', tabulky: 'text',
-    agent: { jmeno: AGENTI.obecny.jmeno, role: AGENTI.obecny.role, ton: 'vecny', oMne: '', zdroje: true },
-    brand: { nazev: 'pushbutton', podtitul: 'Vyhledávání s vlastní AI · odpovědi podložené zdroji', barva: '#f2c12e', popis: '' },
-    odkazy: [{ n: 'Vyhledávání', u: '/' }, { n: 'AI pracoviště', u: 'https://ai.pushbutton.cz' }],
-    historie: [],
+    model: 'claude-sonnet-5-5', jenText: true, tabulky: 'text', delka: 'standard', sablona: 'ps',
+    uzivatel: { jmeno: 'Petr Nepomucký', funkce: 'Technik správy nemovitostí', firma: 'Pražské služby a.s.' },
+    pamet: { pouzivat: true, shrnovat: true, pocet: 3, trvale: '' },
+    agent: { jmeno: AGENTI.obecny.jmeno, role: AGENTI.obecny.role, ton: 'vecny', oMne: '' },
+    brand: { nazev: 'pushbutton', podtitul: 'AI pomocník, který si pamatuje vyřešené úlohy', barva: '#f2c12e', popis: '' },
+    odkazy: [{ n: 'Chat', u: '/' }, { n: 'AI pracoviště', u: 'https://ai.pushbutton.cz' }],
   };
-  const nacti = () => { const n = LS.get('pb_web', {}); return { ...VYCHOZI, ...n, agent: { ...VYCHOZI.agent, ...(n.agent || {}) }, brand: { ...VYCHOZI.brand, ...(n.brand || {}) }, odkazy: n.odkazy || VYCHOZI.odkazy, historie: n.historie || [] }; };
-  let N = nacti();
-  const ulozN = () => LS.set('pb_web', N);
+  function nactiNastaveni() {
+    const n = LS.get('pb_chat', null) || (() => { const st = LS.get('pb_web', {}); return { agent: st.agent, brand: st.brand && { ...st.brand, podtitul: VYCHOZI.brand.podtitul } }; })();
+    return {
+      ...VYCHOZI, ...n,
+      uzivatel: { ...VYCHOZI.uzivatel, ...(n.uzivatel || {}) }, pamet: { ...VYCHOZI.pamet, ...(n.pamet || {}) },
+      agent: { ...VYCHOZI.agent, ...(n.agent || {}) }, brand: { ...VYCHOZI.brand, ...(n.brand || {}) },
+      odkazy: (n.odkazy || VYCHOZI.odkazy).map((o) => (o.u === '/' && o.n === 'Vyhledávání' ? { ...o, n: 'Chat' } : o)),
+    };
+  }
+  let N = nactiNastaveni();
+  const ulozN = () => LS.set('pb_chat', N);
+
   let heslo = SS.get('pb_heslo') || LS.get('pb_heslo', null);
-  let soubory = [];   // podklady k brandingu z IndexedDB
-  let logo = null;    // data URL vlastního loga
+  let soubory = [];      // podklady k brandingu
+  let logo = null;
+  let ulohy = [];        // všechny úlohy (konverzace)
+  let aktivni = null;    // aktuální úloha
+  let prilohy = [];      // čekající přílohy k další zprávě
+  let rizeni = null;
 
   let toastCas;
   function toast(t) {
     let el = $('.toast'); if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
     el.textContent = t; el.classList.remove('skryt'); clearTimeout(toastCas); toastCas = setTimeout(() => el.classList.add('skryt'), 3000);
   }
+  const noveId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const datum = (t) => new Date(t).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric' });
 
-  // ───────── vzhled: logo, barva, lišta ─────────
-  function ztmav(hex, k = 0.78) {
-    const m = hex.replace('#', '').match(/.{2}/g); if (!m) return hex;
-    return '#' + m.map((x) => Math.round(parseInt(x, 16) * k).toString(16).padStart(2, '0')).join('');
-  }
+  // ───────── vzhled ─────────
+  function ztmav(hex, k = 0.78) { const m = hex.replace('#', '').match(/.{2}/g); return m ? '#' + m.map((x) => Math.round(parseInt(x, 16) * k).toString(16).padStart(2, '0')).join('') : hex; }
   function slovniZnacka(nazev) {
-    const t = nazev || 'pushbutton';
-    const i = t.toLowerCase().lastIndexOf('o');
-    if (i < 0) return `<span class="slovo">${esc(t)}</span>`;
-    return `<span class="slovo">${esc(t.slice(0, i))}<span class="tlak"></span>${esc(t.slice(i + 1))}</span>`;
+    const t = nazev || 'pushbutton'; const i = t.toLowerCase().lastIndexOf('o');
+    return i < 0 ? `<span class="slovo">${esc(t)}</span>` : `<span class="slovo">${esc(t.slice(0, i))}<span class="tlak"></span>${esc(t.slice(i + 1))}</span>`;
   }
+  const znackaHtml = () => (logo ? `<img src="${logo}" alt="${esc(N.brand.nazev)}">` : slovniZnacka(N.brand.nazev));
   function vykresliZnacku() {
-    const html = logo ? `<img src="${logo}" alt="${esc(N.brand.nazev)}">` : slovniZnacka(N.brand.nazev);
-    ['#logoVelke', '#logoMale', '#logoHeslo'].forEach((s) => { $(s).innerHTML = html; });
-    $('#podtitul').textContent = N.brand.podtitul || '';
-    document.title = N.brand.nazev || 'pushbutton';
+    $('#logoHeslo').innerHTML = znackaHtml();
     document.documentElement.style.setProperty('--akcent', N.brand.barva);
     document.documentElement.style.setProperty('--akcent2', ztmav(N.brand.barva));
-    $('#paticka2').textContent = `${N.brand.nazev} · AI odpovědi mohou obsahovat chyby, ověřte si je ve zdrojích`;
+    document.title = (aktivni && aktivni.zpravy.length ? aktivni.nazev + ' – ' : '') + (N.brand.nazev || 'pushbutton');
   }
   function vykresliListu() {
     const zde = location.origin + location.pathname;
     $('#odkazy').innerHTML = N.odkazy.filter((o) => o.n && o.u).map((o) => {
-      let akt = false;
-      try { const u = new URL(o.u, location.href); akt = u.origin + u.pathname === zde; } catch {}
+      let akt = false; try { const u = new URL(o.u, location.href); akt = u.origin + u.pathname === zde; } catch {}
       const ext = /^https?:/i.test(o.u) && !o.u.includes(location.host);
       return `<a href="${esc(o.u)}"${akt ? ' class="aktivni"' : ''}${ext ? ' target="_blank" rel="noopener"' : ''}>${esc(o.n)}</a>`;
     }).join('');
   }
   function vykresliUcet() {
     const b = $('#btnUcet');
-    if (heslo) { b.className = 'avatar'; b.textContent = (N.brand.nazev || 'p')[0].toUpperCase(); b.title = 'Přihlášeno – nastavení účtu'; }
+    if (heslo) { b.className = 'avatar'; b.textContent = (N.uzivatel.jmeno || N.brand.nazev || 'p')[0].toUpperCase(); b.title = 'Přihlášeno'; }
     else { b.className = 'avatar ne'; b.textContent = 'Přihlásit'; b.title = ''; }
   }
-  function vykresliWebStitky() {
-    $$('[data-web]').forEach((b) => { b.classList.toggle('zap', N.web); b.title = N.web ? 'Hledání na webu je zapnuté (odpovědi se zdroji)' : 'Hledání na webu je vypnuté'; });
-    const model = { 'claude-haiku-5-5': 'Rychlý', 'claude-sonnet-5-5': 'Standard', 'claude-opus-5-5': 'Přesný' }[N.model];
+  function vykresliInfoVstup() {
+    $('#vyberModel').value = N.model;
     const poslat = soubory.filter((s) => s.poslat).length;
-    $('#infoUvod').innerHTML = `Agent <b>${esc(N.agent.jmeno || 'AI')}</b> · model ${model} · ${N.web ? 'hledá na webu a uvádí zdroje' : 'bez hledání na webu'}${poslat ? ` · ${poslat} ${poslat === 1 ? 'podklad' : 'podklady'} ke značce` : ''} · <a href="#" id="odkazNastaveni">Nastavení</a>`;
-    $('#odkazNastaveni').onclick = (e) => { e.preventDefault(); otevriNastaveni(); };
+    const vPameti = ulohy.filter((u) => u.shrnuti && u.vPameti !== false).length;
+    $('#infoVstup').textContent = [N.pamet.pouzivat ? `paměť: ${vPameti} ${vPameti === 1 ? 'úloha' : vPameti >= 2 && vPameti <= 4 ? 'úlohy' : 'úloh'}` : 'paměť vypnutá', poslat ? `${poslat}× branding` : ''].filter(Boolean).join(' · ');
+    $('#stavPameti').textContent = `V paměti ${vPameti} z ${ulohy.filter((u) => u.zpravy.length).length} úloh`;
   }
 
   // ───────── přihlášení ─────────
   let poPrihlaseni = null;
-  function chciHeslo(pak) {
-    poPrihlaseni = pak || null;
-    $('#clonaHeslo').classList.remove('skryt'); $('#hlaseniHeslo').textContent = '';
-    setTimeout(() => $('#heslo').focus(), 30);
-  }
+  function chciHeslo(pak) { poPrihlaseni = pak || null; $('#clonaHeslo').classList.remove('skryt'); $('#hlaseniHeslo').textContent = ''; setTimeout(() => $('#heslo').focus(), 30); }
   $('#formHeslo').addEventListener('submit', async (e) => {
     e.preventDefault();
     const h = $('#heslo').value; if (!h) return;
@@ -127,314 +136,368 @@
   function odhlasit() { heslo = null; SS.del('pb_heslo'); LS.del('pb_heslo'); vykresliUcet(); }
   $('#btnUcet').addEventListener('click', () => { if (heslo) otevriNastaveni('ucet'); else chciHeslo(); });
 
-  // ───────── vyhledávací pole ─────────
-  function autoVyska(t) { t.style.height = '38px'; t.style.height = Math.min(t.scrollHeight, 180) + 'px'; }
-  ['#dotazUvod', '#dotazVysl'].forEach((s) => {
-    const t = $(s);
-    t.addEventListener('input', () => { autoVyska(t); const x = t.parentElement.querySelector('[data-smaz]'); if (x && s === '#dotazUvod') x.classList.toggle('skryt', !t.value); });
-    t.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); hledat(t.value, { web: N.web }); } });
-  });
-  $$('[data-smaz]').forEach((b) => b.addEventListener('click', () => { const t = $('#' + b.dataset.smaz); t.value = ''; autoVyska(t); t.focus(); if (b.dataset.smaz === 'dotazUvod') b.classList.add('skryt'); }));
-  $$('[data-web]').forEach((b) => b.addEventListener('click', () => { N.web = !N.web; ulozN(); vykresliWebStitky(); toast(N.web ? 'Hledání na webu zapnuto – odpovědi budou mít zdroje' : 'Hledání na webu vypnuto – odpovědi bez zdrojů'); }));
-  $('#formUvod').addEventListener('submit', (e) => { e.preventDefault(); hledat($('#dotazUvod').value, { web: N.web }); });
-  $('#formVysl').addEventListener('submit', (e) => { e.preventDefault(); hledat($('#dotazVysl').value, { web: N.web }); });
-  $('#btnHledat').addEventListener('click', () => hledat($('#dotazUvod').value, { web: N.web }));
-  $('#btnRovnou').addEventListener('click', () => hledat($('#dotazUvod').value, { web: false, rovnou: true }));
-  $('#logoMale').addEventListener('click', () => { if (rizeni) rizeni.abort(); history.pushState({}, '', location.pathname); ukazUvod(); });
-
-  function ukazUvod() {
-    $('#vysledky').classList.add('skryt'); $('#uvod').classList.remove('skryt'); $('#paticka').classList.remove('skryt');
-    $('#prubeh').classList.add('skryt'); document.title = N.brand.nazev || 'pushbutton';
-    setTimeout(() => $('#dotazUvod').focus(), 20);
+  // ───────── seznam úloh (boční panel) ─────────
+  function skupina(t) {
+    const d = new Date(t), dnes = new Date(); dnes.setHours(0, 0, 0, 0);
+    const rozdil = (dnes - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000;
+    return rozdil <= 0 ? 'Dnes' : rozdil <= 1 ? 'Včera' : rozdil <= 7 ? 'Posledních 7 dní' : rozdil <= 31 ? 'Posledních 30 dní' : 'Starší';
   }
-  window.addEventListener('popstate', () => { const q = new URLSearchParams(location.search).get('q'); if (q) hledat(q, { web: N.web, bezHistorie: true }); else ukazUvod(); });
-
-  // ───────── dotaz na AI ─────────
-  function systemovyPokyn(web) {
-    const a = N.agent;
-    const delka = { strucna: 'Odpověď drž krátkou: shrnutí a nejvýš 2 krátké sekce.', standard: 'Odpověď přiměřeně dlouhá: shrnutí a 2–5 sekcí.', podrobna: 'Odpověď podrobná a vyčerpávající: shrnutí a tolik sekcí, kolik téma potřebuje, s konkrétními detaily, čísly a postupy.' }[N.delka];
-    const jazyk = { cs: 'Odpovídej česky.', en: 'Answer in English.', dotaz: 'Odpovídej ve stejném jazyce, v jakém je dotaz.' }[N.jazyk];
-    const poslane = soubory.filter((s) => s.poslat);
-    return [
-      `Jsi ${a.jmeno || 'AI asistent'}, AI asistent vyhledávače ${N.brand.nazev || 'pushbutton'}. Dnes je ${S.datumCz()}.`,
-      a.role || '',
-      `Tón odpovědí: ${TONY[a.ton] || TONY.vecny}.`,
-      a.oMne ? `Kontext o uživateli: ${a.oMne}` : '',
-      N.brand.popis ? `Podklady ke značce (použij, když uživatel chce texty, grafiku nebo komunikaci za značku): ${N.brand.popis}` : '',
-      poslane.length ? `K dotazu jsou přiložené soubory k brandingu (${poslane.map((s) => s.nazev).join(', ')}). Jsou to podklady ke značce, ne předmět dotazu – drž se jich, když jde o styl, tón, barvy nebo texty značky.` : '',
-      jazyk,
-      'Formát: piš v Markdownu. Začni shrnutím (2–4 věty) bez nadpisu, které rovnou odpoví na dotaz. Pak rozděl odpověď do sekcí s nadpisy „## Název sekce“ – každá sekce se zobrazí jako samostatný výsledek vyhledávání, proto ať má výstižný nadpis.',
-      'Vracej VÝHRADNĚ text a tabulky: odstavce, odrážky, číslované seznamy, tučné zvýraznění a tabulky v Markdownu (| sloupec | sloupec |, s řádkem oddělovače). Nikdy nepiš programový kód, bloky kódu (```), HTML, vzorce LaTeX, obrázky, grafy, diagramy ani emoji. Data, která by šla do grafu nebo souboru, dej do tabulky. Buňky tabulek drž krátké, bez odrážek a zalomení řádků, čísla bez jednotek v buňce (jednotku dej do záhlaví sloupce).',
-      delka,
-      web
-        ? `${N.cz ? 'Uživatel je z Česka: hledej primárně česky a upřednostni české zdroje, české předpisy (ČSN, zákony, vyhlášky) a české ceny; zahraniční zdroje použij, když české nestačí. ' : ''}Před odpovědí vyhledej informace na webu (hledej česky i anglicky, upřednostni oficiální, odborné a aktuální zdroje). Každé konkrétní tvrzení, číslo, datum a předpis podlož zdrojem z výsledků hledání. ${a.zdroje ? 'Citace drž u jednotlivých tvrzení, ne souhrnně na konci.' : ''} Když se zdroje rozcházejí, uveď to. Nevymýšlej odkazy.`
-        : 'Hledání na webu je vypnuté. Odpovídej z vlastních znalostí; u údajů, které se mohly změnit (ceny, předpisy, osoby ve funkcích), upozorni, že je třeba je ověřit.',
-      'Úplně na konec přidej samostatný řádek přesně v tomto tvaru: SOUVISEJICI: dotaz 1 | dotaz 2 | dotaz 3 | dotaz 4 – navazující dotazy, které by uživatele mohly zajímat.',
-    ].filter(Boolean).join('\n');
-  }
-
-  let rizeni = null;
-  let V = null; // aktuální výsledek
-
-  async function hledat(dotaz, o = {}) {
-    dotaz = String(dotaz || '').trim();
-    if (!dotaz) { $('#dotazUvod').focus(); return; }
-    if (!heslo) return chciHeslo(() => hledat(dotaz, o));
-    if (rizeni) rizeni.abort();
-
-    if (!o.bezHistorie) {
-      const u = new URL(location.href); u.searchParams.set('q', dotaz);
-      history.pushState({ q: dotaz }, '', u.pathname + u.search);
-      N.historie = [dotaz, ...N.historie.filter((h) => h !== dotaz)].slice(0, 20); ulozN();
+  function vykresliSeznam() {
+    const q = $('#hledatUlohy').value.trim().toLowerCase();
+    const bez = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    const seznam = ulohy.filter((u) => u.zpravy.length).filter((u) => !q || bez(u.nazev + ' ' + (u.shrnuti || '') + ' ' + u.zpravy.map((z) => z.text).join(' ')).includes(bez(q)))
+      .sort((a, b) => b.upraveno - a.upraveno);
+    let h = '', posl = '';
+    for (const u of seznam) {
+      const s = skupina(u.upraveno);
+      if (s !== posl) { h += `<h6>${s}</h6>`; posl = s; }
+      h += `<div class="uloha${aktivni && aktivni.id === u.id ? ' zap' : ''}" data-id="${u.id}" title="${esc(u.nazev)}">${u.shrnuti && u.vPameti !== false ? '<i class="pamet" title="V paměti"></i>' : ''}<span>${esc(u.nazev)}</span><button class="menu" data-menu="${u.id}" aria-label="Možnosti">⋯</button></div>`;
     }
-    $('#uvod').classList.add('skryt'); $('#paticka').classList.add('skryt'); $('#vysledky').classList.remove('skryt');
-    $('#dotazVysl').value = dotaz; autoVyska($('#dotazVysl')); $('#dotazUvod').value = '';
-    document.title = `${dotaz} – ${N.brand.nazev || 'pushbutton'}`;
-    window.scrollTo(0, 0);
-
-    V = { dotaz, web: !!o.web, model: N.model, text: '', hledani: [], webVysledky: [], zdroje: new Map(), bloky: [], bezi: true, start: performance.now(), usage: { vstup: 0, vystup: 0 }, tab: 'vse', rozbaleno: false };
-    $$('#zalozky button').forEach((b) => b.classList.toggle('zap', b.dataset.tab === 'vse'));
-    $('#prubeh').classList.remove('skryt');
-    vykresliVysledky();
-
-    const poslane = soubory.filter((s) => s.poslat && s.blok);
-    const obsah = [...poslane.map((s) => s.blok), { type: 'text', text: dotaz }];
-    const zpravy = [{ role: 'user', content: obsah }];
-    const maxTok = { strucna: 2000, standard: 5000, podrobna: 10000 }[N.delka] || 5000;
-    rizeni = new AbortController();
-    const muj = V;
-    try {
-      for (let kolo = 0; kolo < 4; kolo++) {
-        const telo = { model: N.model, system: systemovyPokyn(muj.web), messages: zpravy, max_tokens: maxTok };
-        if (muj.web) telo.web = { max_uses: N.maxHledani, cz: N.cz, allowed_domains: rozdel(N.povolene), blocked_domains: rozdel(N.blokovane) };
-        const r = await fetch('/api/zprava', { method: 'POST', signal: rizeni.signal, headers: { 'content-type': 'application/json', 'x-heslo': heslo }, body: JSON.stringify(telo) });
-        if (!r.ok) {
-          let m = `Chyba serveru (${r.status}).`; try { m = (await r.json()).chyba || m; } catch {}
-          if (r.status === 401) { odhlasit(); muj.bezi = false; vykresliVysledky(); return chciHeslo(() => hledat(dotaz, { ...o, bezHistorie: true })); }
-          throw new Error(m);
-        }
-        const stop = await cistStream(r, muj);
-        if (stop !== 'pause_turn') break;
-        // dlouhé hledání: API kolo přerušilo – pokračujeme se vším, co už vzniklo
-        zpravy.splice(1, 1, { role: 'assistant', content: muj.bloky.map(cistyBlok) });
-      }
-    } catch (e) {
-      if (e.name !== 'AbortError') muj.chyba = e.message || 'Spojení selhalo.';
-    }
-    muj.bezi = false; muj.cas = (performance.now() - muj.start) / 1000;
-    if (V === muj) { rizeni = null; $('#prubeh').classList.add('skryt'); vykresliVysledky(); }
+    $('#seznam').innerHTML = h || `<div class="prazdny">${q ? 'Nic nenalezeno.' : 'Zatím žádné úlohy.'}</div>`;
+    $$('#seznam .uloha').forEach((el) => el.addEventListener('click', (e) => { if (e.target.closest('[data-menu]')) return; otevriUlohu(el.dataset.id); }));
+    $$('#seznam [data-menu]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); menuUlohy(b.dataset.menu, b); }));
+    vykresliInfoVstup();
   }
-  const rozdel = (s) => String(s || '').split(/[,\s;]+/).map((x) => x.trim()).filter(Boolean);
-  const cistyBlok = (b) => {
-    if (b.type === 'text') return b.citations?.length ? { type: 'text', text: b.text, citations: b.citations } : { type: 'text', text: b.text };
-    const { _json, ...zbytek } = b; return zbytek;
-  };
+  $('#hledatUlohy').addEventListener('input', vykresliSeznam);
 
-  async function cistStream(r, v) {
+  function menuUlohy(id, kotva) {
+    zavriMenu();
+    const u = ulohy.find((x) => x.id === id); if (!u) return;
+    const m = document.createElement('div'); m.className = 'kontext';
+    m.innerHTML = `<button data-a="prejmenovat">✎ Přejmenovat</button><button data-a="pamet">${u.vPameti === false ? '🧠 Zařadit do paměti' : '🚫 Vyřadit z paměti'}</button>${u.shrnuti ? '<button data-a="shrnuti">📝 Upravit shrnutí</button>' : ''}<button data-a="smazat" class="cervene">🗑 Smazat</button>`;
+    document.body.appendChild(m);
+    const r = kotva.getBoundingClientRect();
+    m.style.left = Math.min(r.left, innerWidth - 200) + 'px'; m.style.top = Math.min(r.bottom + 4, innerHeight - 180) + 'px';
+    m.addEventListener('click', async (e) => {
+      const a = e.target.dataset.a; if (!a) return; zavriMenu();
+      if (a === 'prejmenovat') { const n = prompt('Název úlohy:', u.nazev); if (n && n.trim()) { u.nazev = n.trim(); u.nazevRucne = true; await ulozUlohu(u); vykresliSeznam(); if (aktivni === u) vykresliZnacku(); } }
+      if (a === 'pamet') { u.vPameti = u.vPameti === false; await ulozUlohu(u); vykresliSeznam(); toast(u.vPameti ? 'Úloha je v paměti' : 'Úloha vyřazena z paměti'); }
+      if (a === 'shrnuti') otevriNastaveni('pamet', u.id);
+      if (a === 'smazat') { if (!confirm(`Smazat úlohu „${u.nazev}“?`)) return; await DB.smaz('ulohy', u.id); ulohy = ulohy.filter((x) => x !== u); if (aktivni === u) novaUloha(); vykresliSeznam(); }
+    });
+    setTimeout(() => document.addEventListener('click', zavriMenu, { once: true }), 0);
+  }
+  function zavriMenu() { $$('.kontext').forEach((m) => m.remove()); }
+
+  const ulozUlohu = (u) => DB.uloz('ulohy', u).catch(() => toast('Úlohu se nepodařilo uložit (plné úložiště?)'));
+
+  function otevriUlohu(id) {
+    const u = ulohy.find((x) => x.id === id); if (!u) return;
+    if (rizeni) return toast('Nejdřív zastavte běžící odpověď');
+    aktivni = u; prilohy = []; vykresliKarty();
+    history.replaceState(null, '', '#u=' + u.id);
+    document.body.classList.remove('bok-otevren');
+    vykresliKonverzaci(true); vykresliSeznam(); vykresliZnacku();
+  }
+  function novaUloha() {
+    if (rizeni) return toast('Nejdřív zastavte běžící odpověď');
+    aktivni = null; history.replaceState(null, '', location.pathname);
+    document.body.classList.remove('bok-otevren');
+    vykresliKonverzaci(); vykresliSeznam(); vykresliZnacku();
+    $('#dotaz').focus();
+  }
+  $('#btnNova').addEventListener('click', novaUloha);
+  $('#btnBok').addEventListener('click', () => document.body.classList.toggle('bok-otevren'));
+  $('#zastin').addEventListener('click', () => document.body.classList.remove('bok-otevren'));
+
+  // ───────── paměť: hledání souvisejících úloh ─────────
+  const STOP = new Set('ale ani aby jak jako jsem jsi jsou jeho jeji jejich kde kdy kter ktera ktere nebo pro proc proto pri pres tak tam ten tento tato tyto toho tom tim the and for with mam muj moje mit nam nas vas jste bych bude byl byla bylo jen jiz uz jeste take tedy pouze vsak potom pak muze muzes muzete prosim dekuji chci potrebuji udelej napis ktery jaky jaka jake co'.split(' '));
+  const tokeny = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !STOP.has(t)).map((t) => (t.length > 6 ? t.slice(0, 6) : t));
+  const textUlohy = (u, max) => u.zpravy.map((z) => z.text).join(' ').slice(0, max);
+  function souvisejici(dotaz, vyjma, pocet) {
+    const docs = ulohy.filter((u) => u.id !== vyjma && u.vPameti !== false && u.zpravy.some((z) => z.role === 'assistant' && z.text));
+    const q = [...new Set(tokeny(dotaz))];
+    if (!docs.length || !q.length) return [];
+    const df = new Map();
+    const mn = docs.map((u) => { const t = new Set(tokeny(`${u.nazev} ${u.shrnuti || ''} ${textUlohy(u, 6000)}`)); t.forEach((x) => df.set(x, (df.get(x) || 0) + 1)); return t; });
+    const n = docs.length, ted = Date.now();
+    return docs.map((u, i) => {
+      let s = 0, shod = 0;
+      for (const t of q) if (mn[i].has(t)) { s += Math.log(1 + (n + 1) / df.get(t)); shod++; }
+      if (ted - u.upraveno < 30 * 86400000) s *= 1.1;
+      return { u, s, shod };
+    }).filter((x) => x.shod >= Math.min(2, q.length)).sort((a, b) => b.s - a.s).slice(0, pocet).map((x) => x.u);
+  }
+  function popisUlohyDoPameti(u) {
+    if (u.shrnuti) return u.shrnuti;
+    const zad = u.zpravy.find((z) => z.role === 'user')?.text || '';
+    const odp = [...u.zpravy].reverse().find((z) => z.role === 'assistant' && z.text)?.text || '';
+    return `Zadání: ${zad.slice(0, 500)}\nOdpověď (výňatek): ${odp.slice(0, 1500)}`;
+  }
+
+  // ───────── volání API (stream) ─────────
+  async function zavolej(telo, signal, priTextu) {
+    const r = await fetch('/api/zprava', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-heslo': heslo }, body: JSON.stringify(telo) });
+    if (!r.ok) {
+      let m = `Chyba serveru (${r.status}).`; try { m = (await r.json()).chyba || m; } catch {}
+      const e = new Error(m); e.status = r.status; throw e;
+    }
     const ctec = r.body.getReader(), dec = new TextDecoder();
-    let buf = '', stop = null;
-    const zpracuj = (d) => {
-      if (d.type === 'message_start') v.usage.vstup += d.message?.usage?.input_tokens || 0;
-      else if (d.type === 'content_block_start') {
-        const b = JSON.parse(JSON.stringify(d.content_block || {}));
-        if (b.type === 'text') { b.text = b.text || ''; b.citations = []; b._od = v.text.length; }
-        if (b.type === 'server_tool_use') b._json = '';
-        v.bloky[d.index] = b;
-        if (b.type === 'web_search_tool_result') {
-          if (Array.isArray(b.content)) for (const w of b.content) if (w.url && !v.webVysledky.some((x) => x.url === w.url)) v.webVysledky.push({ url: w.url, title: w.title, page_age: w.page_age });
-          else if (b.content?.error_code) v.hledaniChyba = b.content.error_code;
-        }
-      } else if (d.type === 'content_block_delta') {
-        const b = v.bloky[d.index]; if (!b) return;
-        if (d.delta.type === 'text_delta') { b.text += d.delta.text; v.text += d.delta.text; }
-        else if (d.delta.type === 'citations_delta') b.citations.push(d.delta.citation);
-        else if (d.delta.type === 'input_json_delta') b._json += d.delta.partial_json || '';
-      } else if (d.type === 'content_block_stop') {
-        const b = v.bloky[d.index]; if (!b) return;
-        if (b.type === 'server_tool_use') { try { b.input = JSON.parse(b._json || '{}'); } catch { b.input = {}; } if (b.input.query) v.hledani.push(b.input.query); delete b._json; }
-        if (b.type === 'text' && b.citations.length) {
-          // značky citací ⁅n⁆ vložíme na konec citovaného úseku textu
-          const cisla = [];
-          for (const c of b.citations) {
-            if (!c.url) continue;
-            let z = v.zdroje.get(c.url);
-            if (!z) { z = { n: v.zdroje.size + 1, url: c.url, title: c.title || c.url, citace: [] }; v.zdroje.set(c.url, z); }
-            if (c.cited_text && !z.citace.includes(c.cited_text)) z.citace.push(c.cited_text);
-            if (!cisla.includes(z.n)) cisla.push(z.n);
-          }
-          if (cisla.length) {
-            const m = v.text.match(/\s*$/); const k = v.text.length - m[0].length;
-            v.text = v.text.slice(0, k) + `⁅${cisla.join(',')}⁆` + v.text.slice(k);
-          }
-        }
-      } else if (d.type === 'message_delta') { v.usage.vystup += d.usage?.output_tokens || 0; stop = d.delta?.stop_reason || stop; }
-      else if (d.type === 'error') throw new Error(d.error?.message || 'Chyba při generování odpovědi.');
-      prekresli();
-    };
+    let buf = '', text = '', stop = null; const usage = { vstup: 0, vystup: 0 };
     for (;;) {
-      const { done, value } = await ctec.read();
-      if (done) break;
+      const { done, value } = await ctec.read(); if (done) break;
       buf += dec.decode(value, { stream: true });
       let k;
       while ((k = buf.indexOf('\n\n')) >= 0) {
         const ud = buf.slice(0, k); buf = buf.slice(k + 2);
-        for (const l of ud.split('\n')) if (l.startsWith('data:')) { let d; try { d = JSON.parse(l.slice(5)); } catch { continue; } zpracuj(d); }
+        for (const l of ud.split('\n')) {
+          if (!l.startsWith('data:')) continue;
+          let d; try { d = JSON.parse(l.slice(5)); } catch { continue; }
+          if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') { text += d.delta.text; if (priTextu) priTextu(text); }
+          else if (d.type === 'message_start') usage.vstup = d.message?.usage?.input_tokens || 0;
+          else if (d.type === 'message_delta') { usage.vystup = d.usage?.output_tokens || 0; stop = d.delta?.stop_reason; }
+          else if (d.type === 'error') throw new Error(d.error?.message || 'Chyba při generování odpovědi.');
+        }
       }
     }
-    return stop;
+    return { text, usage, stop };
   }
 
-  let ramec = 0;
-  const prekresli = () => { if (!ramec) ramec = requestAnimationFrame(() => { ramec = 0; vykresliVysledky(); }); };
-
-  // ───────── vykreslení výsledků ─────────
-  const domena = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return u; } };
-  const drobecky = (u) => { try { const x = new URL(u); const c = x.pathname.split('/').filter(Boolean).slice(0, 3).map((p) => decodeURIComponent(p).slice(0, 28)); return `${x.protocol}//${x.hostname}${c.length ? ' › ' + c.join(' › ') : ''}`; } catch { return u; } };
-  const fav = (u) => `<div class="fav">${esc(domena(u)[0] || '?')}</div>`;
-
-  function rozeberOdpoved(text) {
-    let t = text.replace(/\r/g, '');
-    let souvisejici = [];
-    const m = t.match(/\n?\s*SOUVISEJICI:\s*(.*)\s*$/i);
-    if (m) { souvisejici = m[1].split('|').map((x) => x.replace(/⁅[\d,]+⁆/g, '').trim()).filter(Boolean).slice(0, 6); t = t.slice(0, m.index); }
-    else t = t.replace(/\n?\s*SOUVISE[^\n]*$/i, ''); // rozepsaný řádek během streamu
-    const B = S.parseMd(t);
-    const uvod = [], sekce = [];
-    for (const b of B) {
-      if (b.t === 'h' && b.lvl <= 2) sekce.push({ nadpis: b.text, bloky: [] });
-      else if (sekce.length) sekce[sekce.length - 1].bloky.push(b);
-      else uvod.push(b);
+  function systemovyPokyn(zPameti) {
+    const a = N.agent, poslane = soubory.filter((s) => s.poslat);
+    const casti = [
+      `Jsi ${a.jmeno || 'AI asistent'}, AI asistent na stránce ${N.brand.nazev || 'pushbutton'}. Dnes je ${S.datumCz()}.`,
+      a.role,
+      `Tón: ${TONY[a.ton] || TONY.vecny}. Odpovídej česky, pokud uživatel nepíše jinak. Bez úvodních frází typu „Jistě“.`,
+      N.uzivatel.jmeno ? `Uživatel: ${N.uzivatel.jmeno}${N.uzivatel.funkce ? ', ' + N.uzivatel.funkce : ''}${N.uzivatel.firma ? ', ' + N.uzivatel.firma : ''}.` : '',
+      a.oMne ? `Kontext o uživateli: ${a.oMne}` : '',
+      N.brand.popis ? `Podklady ke značce (pro texty a komunikaci za značku): ${N.brand.popis}` : '',
+      poslane.length ? `Ke zprávě jsou přiložené soubory k brandingu (${poslane.map((s) => s.nazev).join(', ')}) – jsou to podklady ke značce, ne předmět dotazu.` : '',
+      N.jenText ? 'Odpovídej VÝHRADNĚ textem a tabulkami: odstavce, nadpisy (##), odrážky, číslované seznamy, tučné zvýraznění a tabulky v Markdownu. Nikdy nepiš programový kód, bloky kódu (```), HTML, LaTeX, obrázky, grafy ani diagramy. Data patří do tabulky; buňky drž krátké, bez zalomení řádků, jednotky dej do záhlaví sloupce.' : 'Piš v Markdownu.',
+      { strucna: 'Odpovídej stručně.', standard: '', podrobna: 'Odpovídej podrobně a vyčerpávajícím způsobem.' }[N.delka] || '',
+      N.pamet.trvale ? `Trvalé poznámky uživatele (vždy platí):\n${N.pamet.trvale}` : '',
+    ];
+    if (zPameti.length) {
+      let p = 'Z PAMĚTI – dřívější úlohy uživatele, které mohou souviset s aktuálním dotazem. Pokud souvisí, navaž na ně (čísla, rozhodnutí, postupy) a krátce zmiň, ze které úlohy čerpáš (podle názvu). Pokud nesouvisí, ignoruj je. Neuváděj je jako ověřená fakta o světě – jsou to poznámky z dřívější práce.\n';
+      for (const u of zPameti) p += `\n### Úloha „${u.nazev}“ (${datum(u.upraveno)})\n${popisUlohyDoPameti(u).slice(0, 3500)}\n`;
+      casti.push(p.slice(0, 16000));
     }
-    return { uvod, sekce, souvisejici, md: t.replace(/⁅[\d,]+⁆/g, '').trim() };
+    return casti.filter(Boolean).join('\n\n');
   }
-  function citaceHtml(html) {
-    return html.replace(/⁅([\d,]+)⁆/g, (_, c) => '<sup>' + c.split(',').map((n) => {
-      const z = [...V.zdroje.values()].find((x) => x.n === +n);
-      return z ? `<a href="${esc(z.url)}" target="_blank" rel="noopener" title="${esc(z.title)}">${n}</a>` : '';
-    }).join('') + '</sup>');
+
+  function zpravyProApi(u) {
+    const out = [];
+    for (const z of u.zpravy) {
+      if (z.role === 'user') out.push({ role: 'user', content: [...(z.prilohy || []).map((p) => p.blok).filter(Boolean), { type: 'text', text: z.text || 'Zpracuj přiložené podklady.' }] });
+      else if (z.text) out.push({ role: 'assistant', content: z.text });
+    }
+    const brand = soubory.filter((s) => s.poslat && s.blok).map((s) => s.blok);
+    if (brand.length && out.length) out[out.length - 1].content.unshift(...brand);
+    return out;
   }
-  // Vykreslení bloků: jen text a tabulky (tabulka jako text, nebo jako CSV) – kód se zobrazí jako obyčejný text
-  const cistaBunka = (t) => S.prostyText(String(t ?? '').replace(/⁅[\d,]+⁆/g, '')).trim();
+
+  // ───────── odeslání ─────────
+  async function odeslat(textVstup) {
+    if (rizeni) { rizeni.abort(); return; }
+    const text = String(textVstup ?? $('#dotaz').value).trim();
+    if (!text && !prilohy.length) { $('#dotaz').focus(); return; }
+    if (prilohy.some((p) => p.prace)) return toast('Počkejte, soubory se ještě zpracovávají');
+    if (!heslo) return chciHeslo(() => odeslat(text));
+
+    if (!aktivni) {
+      aktivni = { id: noveId(), nazev: (text || prilohy[0]?.nazev || 'Nová úloha').replace(/\s+/g, ' ').slice(0, 60), vytvoreno: Date.now(), upraveno: Date.now(), zpravy: [], shrnuti: '', vPameti: true };
+      ulohy.push(aktivni); history.replaceState(null, '', '#u=' + aktivni.id);
+    }
+    const u = aktivni;
+    const odeslane = prilohy.map(({ nazev, druh, blok, nahled, velikost }) => ({ nazev, druh, blok, nahled, velikost }));
+    u.zpravy.push({ role: 'user', text, prilohy: odeslane, cas: Date.now() });
+    const zPameti = N.pamet.pouzivat ? souvisejici(`${u.nazev} ${text}`, u.id, N.pamet.pocet) : [];
+    const odp = { role: 'assistant', text: '', model: N.model, cas: Date.now(), zPameti: zPameti.map((x) => ({ id: x.id, nazev: x.nazev })), bezi: true };
+    u.zpravy.push(odp);
+    u.upraveno = Date.now();
+    prilohy = []; vykresliKarty(); $('#dotaz').value = ''; autoVyska();
+    vykresliKonverzaci(true); vykresliSeznam(); vykresliZnacku();
+
+    const telo = { model: N.model, system: systemovyPokyn(zPameti), messages: zpravyProApi({ zpravy: u.zpravy.slice(0, -1) }), max_tokens: { strucna: 3000, standard: 8000, podrobna: 16000 }[N.delka] || 8000 };
+    if (JSON.stringify(telo).length > 28 * 1048576) {
+      u.zpravy.splice(-2, 2); $('#dotaz').value = text; vykresliKonverzaci();
+      return toast('Přílohy v této úloze jsou dohromady příliš velké – založte novou úlohu');
+    }
+    rizeni = new AbortController(); nastavOdesilani(true);
+    try {
+      const v = await zavolej(telo, rizeni.signal, (t) => { odp.text = t; obnovPosledni(); });
+      odp.usage = v.usage; odp.stop = v.stop;
+    } catch (e) {
+      if (e.status === 401) { odhlasit(); }
+      odp.chyba = e.name === 'AbortError' ? (odp.text ? 'Přerušeno.' : '') : e.message;
+    }
+    odp.bezi = false; rizeni = null; nastavOdesilani(false);
+    if (!odp.text) {
+      u.zpravy.splice(-2, 2);
+      if (!$('#dotaz').value) $('#dotaz').value = text;
+      prilohy = odeslane.concat(prilohy); vykresliKarty(); autoVyska();
+      if (odp.chyba) toast(odp.chyba);
+      if (!u.zpravy.length) { ulohy = ulohy.filter((x) => x !== u); aktivni = null; history.replaceState(null, '', location.pathname); }
+      else await ulozUlohu(u);
+      vykresliKonverzaci(); vykresliSeznam();
+      if (!heslo) chciHeslo();
+      return;
+    }
+    u.upraveno = Date.now();
+    await ulozUlohu(u);
+    vykresliKonverzaci(); vykresliSeznam();
+    if (N.pamet.shrnovat) shrnout(u);
+  }
+
+  // Shrnutí úlohy do paměti (model Haiku)
+  async function shrnout(u) {
+    if (!heslo) return;
+    const prepis = u.zpravy.map((z) => `${z.role === 'user' ? 'UŽIVATEL' : 'AI'}: ${z.text}${z.prilohy?.length ? `\n[přílohy: ${z.prilohy.map((p) => p.nazev).join(', ')}]` : ''}`).join('\n\n');
+    const zkr = prepis.length > 24000 ? prepis.slice(0, 8000) + '\n…\n' + prepis.slice(-16000) : prepis;
+    try {
+      const v = await zavolej({
+        model: 'claude-haiku-5-5', max_tokens: 700,
+        system: 'Jsi archivář pracovních úloh. Z přepisu konverzace vytvoř stručný záznam do paměti, aby se k úloze dalo později vrátit a navázat na ni. Piš česky, věcně, bez úvodu. Formát přesně:\nNÁZEV: krátký výstižný název úlohy (max 60 znaků)\nSHRNUTÍ:\n- Zadání: …\n- Řešení / výsledek: …\n- Klíčová data: konkrétní čísla, rozměry, ceny, normy, adresy, termíny, jména objektů\n- Rozhodnutí a otevřené body: …\nShrnutí max 12 řádků.',
+        messages: [{ role: 'user', content: zkr }],
+      });
+      const m = v.text.match(/NÁZEV:\s*(.+)/i), s = v.text.match(/SHRNUTÍ:\s*([\s\S]+)/i);
+      if (s) u.shrnuti = s[1].trim();
+      else if (v.text.trim()) u.shrnuti = v.text.trim();
+      if (m && !u.nazevRucne) u.nazev = m[1].trim().replace(/^["„]|["“]$/g, '').slice(0, 70);
+      u.shrnutoPo = u.zpravy.length;
+      await ulozUlohu(u); vykresliSeznam(); if (aktivni === u) vykresliZnacku();
+    } catch { /* shrnutí je jen bonus – chyba nevadí */ }
+  }
+
+  // ───────── vykreslení konverzace ─────────
+  const cistaBunka = (t) => S.prostyText(String(t ?? '')).trim();
   function naCsv(rows) {
     const n = Math.max(...rows.map((r) => r.length));
     return rows.map((r) => Array.from({ length: n }, (_, i) => { const c = cistaBunka(r[i]); return /[;"\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(';')).join('\r\n');
   }
   let tabulkyCsv = [];
-  function blokyHtml(bloky) {
+  function blokyHtml(md) {
     let h = '', davka = [];
-    const vyprazdni = () => { if (davka.length) { h += citaceHtml(S.htmlBloky(davka)); davka = []; } };
-    for (const b of bloky) {
-      if (b.t === 'code') { davka.push({ t: 'p', text: b.text }); continue; }
+    const vyprazdni = () => { if (davka.length) { h += S.htmlBloky(davka); davka = []; } };
+    for (const b of S.parseMd(md)) {
+      if (b.t === 'code' && N.jenText) { davka.push({ t: 'p', text: b.text }); continue; }
       if (b.t !== 'table') { davka.push(b); continue; }
       vyprazdni();
       const id = tabulkyCsv.push(naCsv(b.rows)) - 1;
       const nastroje = `<div class="tab-nastroje"><button data-csv-stahni="${id}">⬇ Stáhnout CSV</button><button data-csv-kopie="${id}">⧉ Kopírovat ${N.tabulky === 'csv' ? 'CSV' : 'tabulku'}</button></div>`;
-      h += N.tabulky === 'csv' ? `<pre class="csv">${esc(tabulkyCsv[id])}</pre>${nastroje}` : citaceHtml(S.htmlBloky([b])) + nastroje;
+      h += (N.tabulky === 'csv' ? `<pre class="csv">${esc(tabulkyCsv[id])}</pre>` : S.htmlBloky([b])) + nastroje;
     }
     vyprazdni();
     return h;
   }
-  const cislaV = (bloky) => { const s = new Set(); JSON.stringify(bloky).replace(/⁅([\d,]+)⁆/g, (_, c) => c.split(',').forEach((n) => s.add(+n))); return [...s]; };
-  const zdrojDleCisla = (n) => [...V.zdroje.values()].find((x) => x.n === n);
 
-  function vykresliVysledky() {
-    const v = V; if (!v) return;
-    const R = rozeberOdpoved(v.text);
-    const hl = $('#hlavniSloupec');
-    tabulkyCsv = [];
-    const pocet = v.zdroje.size || v.webVysledky.length;
-    const cas = ((v.cas ?? (performance.now() - v.start) / 1000)).toFixed(1).replace('.', ',');
-    let h = `<div class="statistika">${v.web ? `${pocet ? `Přibližně ${pocet} ${pocet === 1 ? 'zdroj' : pocet < 5 ? 'zdroje' : 'zdrojů'}` : 'Hledám zdroje'}` : 'Odpověď bez hledání na webu'} (${cas} s)${v.hledani.length ? ` · ${v.hledani.length}× hledáno` : ''}</div>`;
-    if (v.chyba) h += `<div class="chyba">✕ ${esc(v.chyba)}</div>`;
-    if (v.hledaniChyba) h += `<div class="chyba">Hledání na webu hlásí: ${esc({ max_uses_exceeded: 'vyčerpán limit hledání', too_many_requests: 'příliš mnoho požadavků, zkuste to za chvíli', invalid_input: 'neplatný dotaz', query_too_long: 'dotaz je příliš dlouhý', unavailable: 'služba je dočasně nedostupná' }[v.hledaniChyba] || v.hledaniChyba)}</div>`;
-
-    const hledamHtml = v.bezi && v.hledani.length ? `<div class="hledam">${v.hledani.slice(-3).map((q) => `<div>Hledám: „${esc(q)}“</div>`).join('')}</div>` : (v.bezi && !v.text ? `<div class="hledam"><div>${v.web ? 'Vyhledávám a čtu zdroje…' : 'Přemýšlím…'}</div></div>` : '');
-
-    if (v.tab === 'web') {
-      const seznam = v.webVysledky.length ? v.webVysledky : [...v.zdroje.values()];
-      h += seznam.length ? seznam.map((w) => {
-        const z = v.zdroje.get(w.url);
-        return `<div class="vysl"><div class="zdroj">${fav(w.url)}<div><div class="web">${esc(domena(w.url))}</div><div class="url">${esc(drobecky(w.url))}</div></div></div><h3><a href="${esc(w.url)}" target="_blank" rel="noopener">${esc(w.title || w.url)}</a></h3><div class="uryvek">${w.page_age ? `<span class="datum">${esc(w.page_age)} — </span>` : ''}${z ? esc(z.citace.slice(0, 2).join(' … ').slice(0, 320)) + (z ? ` <b>[${z.n}]</b>` : '') : '<i>Nalezeno při hledání, v odpovědi necitováno.</i>'}</div></div>`;
-      }).join('') : `<div class="statistika">${v.web ? (v.bezi ? 'Zdroje se načítají…' : 'Žádné webové zdroje.') : 'Hledání na webu bylo vypnuté. Zapněte „Web“ ve vyhledávacím poli.'}</div>`;
-    } else {
-      // AI přehled = shrnutí (vše v záložce „AI odpověď“)
-      const celeOdpoved = v.tab === 'odpoved';
-      const prehledBloky = celeOdpoved ? S.parseMd(R.md === '' ? '' : v.text.replace(/\n?\s*SOUVISEJICI:.*$/is, '')) : R.uvod;
-      const dlouhy = !celeOdpoved && !v.rozbaleno && !v.bezi && JSON.stringify(R.uvod).length > 1400;
-      if (!(v.chyba && !v.text && !v.bezi)) h += `<div class="prehled"><div class="hl"><span class="hvezda">✦</span>AI přehled<small>${esc(N.agent.jmeno || '')}</small></div>${hledamHtml}
-        <div class="text${dlouhy ? ' zkraceny' : ''}${v.bezi && (celeOdpoved || !R.sekce.length) ? ' kurzor' : ''}">${blokyHtml(prehledBloky)}</div>
-        ${dlouhy ? '<div class="vice"><button id="btnVice">Zobrazit více ⌄</button></div>' : ''}
-        ${!v.bezi && v.text ? `<div class="akce"><button id="btnKopie">⧉ Kopírovat odpověď</button><button id="btnZnovu">↻ Znovu</button><button id="btnPodrobne">＋ Podrobněji</button></div>` : ''}</div>`;
-      if (!celeOdpoved) {
-        h += R.sekce.map((s, i) => {
-          const cisla = cislaV(s.bloky); const prvni = cisla.length ? zdrojDleCisla(cisla[0]) : null;
-          const posledni = v.bezi && i === R.sekce.length - 1;
-          const hlava = prvni
-            ? `<div class="zdroj">${fav(prvni.url)}<div><div class="web">${esc(domena(prvni.url))}${cisla.length > 1 ? ` a ${cisla.length - 1} ${cisla.length - 1 === 1 ? 'další zdroj' : 'další zdroje'}` : ''}</div><div class="url">${esc(drobecky(prvni.url))}</div></div></div>`
-            : `<div class="zdroj"><div class="fav ai">✦</div><div><div class="web">${esc(N.brand.nazev || 'pushbutton')} · AI odpověď</div><div class="url">${v.web ? 'bez přímé citace' : 'z vlastních znalostí AI'}</div></div></div>`;
-          const nadpis = prvni ? `<a href="${esc(prvni.url)}" target="_blank" rel="noopener">${esc(S.prostyText(s.nadpis))}</a>` : esc(S.prostyText(s.nadpis));
-          const zdrojeRadek = cisla.length ? `<div class="uryvek" style="margin-top:4px; font-size:13px">Zdroje: ${cisla.map((n) => { const z = zdrojDleCisla(n); return z ? `<a href="${esc(z.url)}" target="_blank" rel="noopener">[${n}] ${esc(domena(z.url))}</a>` : ''; }).join(' · ')}</div>` : '';
-          return `<div class="vysl">${hlava}<h3>${nadpis}</h3><div class="uryvek${posledni ? ' kurzor' : ''}">${blokyHtml(s.bloky)}</div>${zdrojeRadek}</div>`;
-        }).join('');
-      }
-      if (R.souvisejici.length && !v.bezi) {
-        h += `<h2 class="nadpis-sekce">Související hledání</h2><div class="souvisejici">${R.souvisejici.map((q) => `<button data-q="${esc(q)}"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>${esc(q)}</button>`).join('')}</div>`;
-      }
+  function zpravaHtml(z, i, u) {
+    if (z.role === 'user') {
+      return `<div class="zprava ja">${z.prilohy?.length ? `<div class="prilohy">${z.prilohy.map((p) => `<span class="priloha">📎 ${esc(p.nazev)}</span>`).join('')}</div>` : ''}${z.text ? `<div class="bublina">${esc(z.text)}</div>` : ''}</div>`;
     }
-    hl.innerHTML = h;
-
-    // boční panel
-    const zdroje = [...v.zdroje.values()];
-    const model = { 'claude-haiku-5-5': 'Rychlý (Haiku)', 'claude-sonnet-5-5': 'Standard (Sonnet)', 'claude-opus-5-5': 'Přesný (Opus)' }[v.model] || v.model;
-    $('#bok').innerHTML = (zdroje.length ? `<div class="karta-bok"><h4>Zdroje odpovědi</h4><div class="zdroje-mini">${zdroje.map((z) => `<a href="${esc(z.url)}" target="_blank" rel="noopener"><div class="fav">${esc(domena(z.url)[0])}</div><span><b>[${z.n}]</b> ${esc(z.title)}</span></a>`).join('')}</div></div>` : '')
-      + `<div class="karta-bok"><h4>O této odpovědi</h4>
-        <div class="radek">Agent<b>${esc(N.agent.jmeno || '—')}</b></div>
-        <div class="radek">Model<b>${esc(model)}</b></div>
-        <div class="radek">Hledání na webu<b>${v.web ? (v.hledani.length ? v.hledani.length + '× · ' + esc(v.hledani.join(' · ')).slice(0, 160) : 'zapnuto') : 'vypnuto'}</b></div>
-        <div class="radek">Tokeny<b>${v.usage.vstup} → ${v.usage.vystup}</b></div>
-        ${soubory.some((s) => s.poslat) ? `<div class="radek">Podklady ke značce<b>${soubory.filter((s) => s.poslat).length}</b></div>` : ''}
-      </div>`;
-
-    // obsluha
-    $$('#hlavniSloupec [data-csv-stahni]').forEach((b) => b.addEventListener('click', () => {
-      const blob = new Blob(['\ufeff' + tabulkyCsv[+b.dataset.csvStahni]], { type: 'text/csv;charset=utf-8' });
-      const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-      a.download = (v.dotaz.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '_').slice(0, 50) || 'tabulka') + '.csv';
-      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-    }));
-    $$('#hlavniSloupec [data-csv-kopie]').forEach((b) => b.addEventListener('click', async () => {
-      const csv = tabulkyCsv[+b.dataset.csvKopie];
-      const text = N.tabulky === 'csv' ? csv : csv.split('\r\n').map((r) => r.replace(/;/g, '\t')).join('\n');
-      try { await navigator.clipboard.writeText(text); toast(N.tabulky === 'csv' ? 'CSV zkopírováno' : 'Tabulka zkopírována – vložte ji do Excelu'); } catch { toast('Kopírování se nepodařilo'); }
-    }));
-    $$('#hlavniSloupec [data-q]').forEach((b) => b.addEventListener('click', () => hledat(b.dataset.q, { web: N.web })));
-    const vice = $('#btnVice'); if (vice) vice.onclick = () => { v.rozbaleno = true; vykresliVysledky(); };
-    const kop = $('#btnKopie'); if (kop) kop.onclick = async () => {
-      const zdr = zdroje.map((z) => `[${z.n}] ${z.title} – ${z.url}`).join('\n');
-      const text = v.text.replace(/\n?\s*SOUVISEJICI:.*$/is, '').replace(/⁅([\d,]+)⁆/g, (_, c) => ' [' + c.split(',').join('][') + ']').trim() + (zdr ? '\n\nZdroje:\n' + zdr : '');
-      try { await navigator.clipboard.writeText(text); toast('Odpověď se zdroji zkopírována'); } catch { toast('Kopírování se nepodařilo'); }
-    };
-    const zn = $('#btnZnovu'); if (zn) zn.onclick = () => hledat(v.dotaz, { web: v.web, bezHistorie: true });
-    const pd = $('#btnPodrobne'); if (pd) pd.onclick = () => hledat(v.dotaz + ' – vysvětli podrobněji', { web: v.web });
+    const posledni = i === u.zpravy.length - 1;
+    const pamet = z.zPameti?.length ? `<div class="z-pameti">🧠 Čerpá z paměti: ${z.zPameti.map((p) => `<button data-otevri="${p.id}" title="Otevřít úlohu">${esc(ulohy.find((x) => x.id === p.id)?.nazev || p.nazev)}</button>`).join('')}</div>` : '';
+    const telo = z.text ? `<div class="text${z.bezi ? ' kurzor' : ''}">${blokyHtml(z.text)}</div>` : (z.bezi ? '<div class="premysli">Přemýšlím…</div>' : '');
+    const chyba = z.chyba ? `<div class="chyba">${esc(z.chyba)}</div>` : '';
+    const meta = [MODELY[z.model] || '', z.usage ? `${z.usage.vstup} → ${z.usage.vystup} tok.` : '', z.stop === 'max_tokens' ? 'useknuto – napište „pokračuj“' : ''].filter(Boolean).join(' · ');
+    const akce = !z.bezi && z.text ? `<div class="akce"><button data-kopie="${i}">⧉ Kopírovat</button><button data-word="${i}">⬇ Word</button>${posledni ? `<button data-znovu="${i}">↻ Znovu</button>` : ''}<span class="meta">${esc(meta)}</span></div>` : '';
+    return `<div class="zprava ai" id="zpr${i}"><div class="hlava"><span class="ikona"></span><b>${esc(N.agent.jmeno || 'AI')}</b></div>${pamet}${telo}${chyba}${akce}</div>`;
   }
-  $$('#zalozky button').forEach((b) => b.addEventListener('click', () => {
-    if (!V) return; V.tab = b.dataset.tab;
-    $$('#zalozky button').forEach((x) => x.classList.toggle('zap', x === b)); vykresliVysledky();
-  }));
 
-  // ───────── soubory k brandingu ─────────
+  function uvodHtml() {
+    const navrhy = ['Připrav technickou zprávu na opravu…', 'Sestav položkový rozpočet na…', 'Shrň přiložený dokument', 'Napiš e-mail dodavateli ohledně…', 'Navaž na moji poslední úlohu'];
+    const vPameti = ulohy.filter((u) => u.shrnuti && u.vPameti !== false).length;
+    return `<div class="uvod"><div class="logo">${znackaHtml()}</div><div class="podtitul">${esc(N.brand.podtitul || '')}</div>
+      <div class="navrhy">${navrhy.map((n) => `<button data-navrh="${esc(n)}">${esc(n)}</button>`).join('')}</div>
+      <div class="pamet-info">${N.pamet.pouzivat ? (vPameti ? `🧠 V paměti je ${vPameti} ${vPameti === 1 ? 'vyřešená úloha' : vPameti <= 4 ? 'vyřešené úlohy' : 'vyřešených úloh'} – AI si k novému zadání sama najde ty související.` : '🧠 Paměť je zapnutá – každá vyřešená úloha se uloží a AI z ní bude příště čerpat.') : 'Paměť je vypnutá (Nastavení → Paměť).'}</div></div>`;
+  }
+
+  function vykresliKonverzaci(dolu) {
+    const k = $('#konverzace');
+    tabulkyCsv = [];
+    if (!aktivni || !aktivni.zpravy.length) {
+      k.innerHTML = uvodHtml();
+      $$('[data-navrh]').forEach((b) => b.addEventListener('click', () => {
+        const t = b.dataset.navrh;
+        if (t.startsWith('Navaž')) { const p = [...ulohy].filter((x) => x.zpravy.length).sort((a, c) => c.upraveno - a.upraveno)[0]; $('#dotaz').value = p ? `Navaž na úlohu „${p.nazev}“: ` : ''; }
+        else $('#dotaz').value = t.replace(/…$/, ' ');
+        autoVyska(); $('#dotaz').focus();
+      }));
+      return;
+    }
+    const u = aktivni;
+    k.innerHTML = `<div class="sloupec">${u.zpravy.map((z, i) => zpravaHtml(z, i, u)).join('')}</div>`;
+    navazObsluhu(k, u);
+    if (dolu) k.scrollTop = k.scrollHeight;
+  }
+  let ramec = 0;
+  function obnovPosledni() {
+    if (ramec) return;
+    ramec = requestAnimationFrame(() => {
+      ramec = 0; if (!aktivni) return;
+      const k = $('#konverzace'), i = aktivni.zpravy.length - 1, el = document.getElementById('zpr' + i);
+      const dole = k.scrollHeight - k.scrollTop - k.clientHeight < 120;
+      tabulkyCsv = [];
+      if (el) { el.outerHTML = zpravaHtml(aktivni.zpravy[i], i, aktivni); navazObsluhu(k, aktivni); } else vykresliKonverzaci();
+      if (dole) k.scrollTop = k.scrollHeight;
+    });
+  }
+  function navazObsluhu(k, u) {
+    k.querySelectorAll('[data-otevri]').forEach((b) => { b.onclick = () => otevriUlohu(b.dataset.otevri); });
+    k.querySelectorAll('[data-kopie]').forEach((b) => { b.onclick = async () => { try { await navigator.clipboard.writeText(u.zpravy[+b.dataset.kopie].text); toast('Zkopírováno'); } catch { toast('Kopírování se nepodařilo'); } }; });
+    k.querySelectorAll('[data-word]').forEach((b) => { b.onclick = () => doWordu(u, u.zpravy[+b.dataset.word]); });
+    k.querySelectorAll('[data-znovu]').forEach((b) => { b.onclick = () => znovu(u); });
+    k.querySelectorAll('[data-csv-stahni]').forEach((b) => { b.onclick = () => {
+      const blob = new Blob(['﻿' + tabulkyCsv[+b.dataset.csvStahni]], { type: 'text/csv;charset=utf-8' });
+      stahni(blob, nazevSouboru(u.nazev, 'csv'));
+    }; });
+    k.querySelectorAll('[data-csv-kopie]').forEach((b) => { b.onclick = async () => {
+      const csv = tabulkyCsv[+b.dataset.csvKopie];
+      const t = N.tabulky === 'csv' ? csv : csv.split('\r\n').map((r) => r.replace(/;/g, '\t')).join('\n');
+      try { await navigator.clipboard.writeText(t); toast(N.tabulky === 'csv' ? 'CSV zkopírováno' : 'Tabulka zkopírována – vložte ji do Excelu'); } catch { toast('Kopírování se nepodařilo'); }
+    }; });
+  }
+  const nazevSouboru = (n, pr) => (String(n || 'pushbutton').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'pushbutton') + '.' + pr;
+  function stahni(blob, jm) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = jm; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
+  function doWordu(u, z) {
+    const d = S.dokument(z.text);
+    const blob = S.docxVestaveny({ sablona: N.sablona, druh: 'Dokument', nazev: d.nazev || u.nazev, lokalita: '', jmeno: N.uzivatel.jmeno, funkce: N.uzivatel.funkce, firma: N.uzivatel.firma, podpis: false, bloky: d.bloky });
+    stahni(blob, nazevSouboru(d.nazev || u.nazev, 'docx')); toast('Dokument Word stažen');
+  }
+  async function znovu(u) {
+    if (rizeni) return;
+    const i = u.zpravy.length - 1; if (u.zpravy[i]?.role !== 'assistant') return;
+    const zad = u.zpravy[i - 1];
+    u.zpravy.splice(i - 1, 2);
+    prilohy = (zad.prilohy || []).map((p) => ({ ...p, id: noveId() }));
+    await odeslat(zad.text);
+  }
+
+  function nastavOdesilani(bezi) {
+    const b = $('#btnOdeslat');
+    b.classList.toggle('stop', bezi);
+    b.title = bezi ? 'Zastavit' : 'Odeslat (Enter)';
+    b.innerHTML = bezi ? '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>' : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>';
+  }
+
+  // ───────── vstupní pole a přílohy ─────────
+  const dotaz = $('#dotaz');
+  function autoVyska() { dotaz.style.height = 'auto'; dotaz.style.height = Math.min(dotaz.scrollHeight, 220) + 'px'; }
+  dotaz.addEventListener('input', autoVyska);
+  const dotyk = matchMedia('(hover:none)').matches;
+  dotaz.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !dotyk && !e.isComposing) { e.preventDefault(); odeslat(); } });
+  $('#formVstup').addEventListener('submit', (e) => { e.preventDefault(); odeslat(); });
+  $('#vyberModel').addEventListener('change', (e) => { N.model = e.target.value; ulozN(); });
+  $('#btnPriloha').addEventListener('click', () => $('#soubor').click());
+  $('#soubor').addEventListener('change', (e) => { pridejPrilohy([...e.target.files]); e.target.value = ''; });
+  document.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length && !$('#clonaNastaveni:not(.skryt)')) { e.preventDefault(); pridejPrilohy(f); } });
+  const hlavni = $('#hlavni'); let pretah = null;
+  hlavni.addEventListener('dragover', (e) => { if (!e.dataTransfer?.types?.includes('Files')) return; e.preventDefault(); if (!pretah) { pretah = document.createElement('div'); pretah.className = 'pretahni'; pretah.textContent = 'Pusťte soubory sem'; hlavni.appendChild(pretah); } });
+  hlavni.addEventListener('dragleave', (e) => { if (!hlavni.contains(e.relatedTarget) && pretah) { pretah.remove(); pretah = null; } });
+  hlavni.addEventListener('drop', (e) => { if (pretah) { pretah.remove(); pretah = null; } if (e.dataTransfer?.files?.length) { e.preventDefault(); pridejPrilohy([...e.dataTransfer.files]); } });
+
   const pripona = (n) => (n.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase() || '';
   const velikost = (b) => b > 1048576 ? (b / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' kB';
   const dataUrl = (f) => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => ko(new Error('Soubor nelze přečíst.')); r.readAsDataURL(f); });
   async function zmensiObrazek(f, max = 1600, typ = 'image/jpeg') {
     const url = URL.createObjectURL(f);
     try {
-      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Obrázek nelze otevřít.')); i.src = url; });
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Obrázek nelze otevřít (HEIC uložte jako JPG).')); i.src = url; });
       const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       const g = c.getContext('2d'); if (typ === 'image/jpeg') { g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); }
       g.drawImage(img, 0, 0, c.width, c.height);
-      return c.toDataURL(typ, 0.86);
+      return c.toDataURL(typ, 0.85);
     } finally { URL.revokeObjectURL(url); }
   }
   const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
@@ -442,63 +505,101 @@
     const zip = await S.rozbalZip(buf); const xml = await zip.text('word/document.xml');
     if (!xml) throw new Error('Soubor není dokument Word.');
     const doc = new DOMParser().parseFromString(xml, 'application/xml');
-    return [...doc.getElementsByTagNameNS(W, 'p')].map((p) => [...p.getElementsByTagNameNS(W, 't')].map((t) => t.textContent).join('')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    const out = [];
+    const pt = (p) => [...p.getElementsByTagNameNS(W, '*')].map((el) => (el.localName === 't' ? el.textContent : el.localName === 'tab' ? '\t' : el.localName === 'br' ? '\n' : '')).join('');
+    const projdi = (el) => { for (const c of el.children) { if (c.localName === 'p') out.push(pt(c)); else if (c.localName === 'tbl') { for (const tr of c.children) if (tr.localName === 'tr') out.push('| ' + [...tr.children].filter((x) => x.localName === 'tc').map((tc) => [...tc.getElementsByTagNameNS(W, 'p')].map(pt).join(' ').trim()).join(' | ') + ' |'); out.push(''); } else projdi(c); } };
+    projdi(doc.getElementsByTagNameNS(W, 'body')[0] || doc.documentElement);
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
-  async function pripravSoubor(f) {
-    const p = pripona(f.name), id = 'b_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    const zaklad = { id, druh: 'brand', nazev: f.name, velikost: f.size, poslat: true };
-    if (p === 'pdf' || f.type === 'application/pdf') {
-      if (f.size > 20 * 1048576) throw new Error('PDF je větší než 20 MB.');
-      const d = await dataUrl(f); return { ...zaklad, typ: 'PDF', blok: { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.split(',')[1] }, title: f.name } };
+  async function xlsxText(buf) {
+    const zip = await S.rozbalZip(buf); const P = new DOMParser();
+    const sd = []; const ss = await zip.text('xl/sharedStrings.xml');
+    if (ss) for (const si of P.parseFromString(ss, 'application/xml').getElementsByTagName('si')) sd.push([...si.getElementsByTagName('t')].map((t) => t.textContent).join(''));
+    const wb = await zip.text('xl/workbook.xml');
+    const jm = wb ? [...P.parseFromString(wb, 'application/xml').getElementsByTagName('sheet')].map((s) => s.getAttribute('name')) : [];
+    const listy = zip.poradi.filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => parseInt(a.match(/\d+/)) - parseInt(b.match(/\d+/)));
+    const sl = (r) => { const m = (r || '').match(/^[A-Z]+/); let n = 0; if (m) for (const ch of m[0]) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+    const out = [];
+    for (let i = 0; i < listy.length; i++) {
+      const d = P.parseFromString(await zip.text(listy[i]), 'application/xml'); out.push(`### List: ${jm[i] || 'List ' + (i + 1)}`);
+      let c = 0;
+      for (const row of d.getElementsByTagName('row')) {
+        if (++c > 3000) { out.push('… (další řádky vynechány)'); break; }
+        const h = [];
+        for (const cel of row.getElementsByTagName('c')) { const t = cel.getAttribute('t'), v = cel.getElementsByTagName('v')[0]?.textContent ?? ''; const x = t === 's' ? sd[+v] ?? '' : t === 'inlineStr' ? [...cel.getElementsByTagName('t')].map((q) => q.textContent).join('') : v; const ix = sl(cel.getAttribute('r')); h[ix >= 0 ? ix : h.length] = String(x).replace(/[\r\n;]+/g, ' '); }
+        if (h.some((x) => x)) out.push(Array.from(h, (x) => x ?? '').join(';'));
+      }
+      out.push('');
     }
-    if (f.type.startsWith('image/')) {
-      const d = await zmensiObrazek(f, 1600, f.type === 'image/png' ? 'image/png' : 'image/jpeg');
-      const mt = d.slice(5, d.indexOf(';'));
-      return { ...zaklad, typ: 'IMG', nahled: d, velikost: Math.round(d.length * 0.75), blok: { type: 'image', source: { type: 'base64', media_type: mt, data: d.split(',')[1] } } };
+    return out.join('\n');
+  }
+  async function zpracujSoubor(f) {
+    const p = pripona(f.name), typ = f.type || '';
+    if (p === 'pdf' || typ === 'application/pdf') {
+      if (f.size > 25 * 1048576) throw new Error('PDF je větší než 25 MB.');
+      const d = await dataUrl(f); return { druh: 'PDF', blok: { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: d.split(',')[1] }, title: f.name } };
+    }
+    if (typ.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif'].includes(p)) {
+      const d = await zmensiObrazek(f, 2000); return { druh: 'FOTO', nahled: d, velikost: Math.round(d.length * 0.75), blok: { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: d.split(',')[1] } } };
     }
     let text;
     if (p === 'docx') text = await docxText(await f.arrayBuffer());
-    else if (['txt', 'md', 'csv', 'json'].includes(p) || f.type.startsWith('text/')) text = await f.text();
-    else throw new Error(`Typ .${p || '?'} neumím – použijte PDF, obrázek, Word nebo text.`);
+    else if (p === 'xlsx') text = await xlsxText(await f.arrayBuffer());
+    else if (['txt', 'csv', 'md', 'json', 'xml', 'html', 'htm', 'eml', 'log', 'tsv'].includes(p) || typ.startsWith('text/')) text = await f.text();
+    else if (p === 'doc' || p === 'xls') throw new Error(`Starý formát .${p} – uložte ho jako .${p}x.`);
+    else throw new Error(`Typ .${p || '?'} zatím neumím.`);
     if (!text.trim()) throw new Error('Soubor neobsahuje text.');
-    return { ...zaklad, typ: p.toUpperCase().slice(0, 4), blok: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: text.slice(0, 300000) }, title: f.name } };
+    return { druh: p.toUpperCase().slice(0, 4), blok: { type: 'document', source: { type: 'text', media_type: 'text/plain', data: text.slice(0, 600000) }, title: f.name } };
   }
+  async function pridejPrilohy(seznam) {
+    for (const f of seznam) {
+      const pol = { id: noveId(), nazev: f.name || 'obrázek.png', velikost: f.size, druh: pripona(f.name || '').toUpperCase() || '…', prace: true };
+      prilohy.push(pol); vykresliKarty();
+      try { Object.assign(pol, await zpracujSoubor(f)); }
+      catch (e) { prilohy = prilohy.filter((x) => x !== pol); toast(`${pol.nazev}: ${e.message}`); }
+      pol.prace = false; vykresliKarty();
+    }
+  }
+  function vykresliKarty() {
+    $('#karty').innerHTML = prilohy.map((p) => `<div class="karta${p.prace ? ' prace' : ''}" data-id="${p.id}"><div class="ik">${p.nahled ? `<img src="${p.nahled}" alt="">` : esc(p.druh)}</div><span title="${esc(p.nazev)}">${esc(p.nazev)} · ${p.prace ? 'zpracovávám…' : velikost(p.velikost || 0)}</span><button aria-label="Odebrat">×</button></div>`).join('');
+    $$('#karty .karta button').forEach((b) => { b.onclick = () => { prilohy = prilohy.filter((x) => x.id !== b.parentElement.dataset.id); vykresliKarty(); }; });
+  }
+
+  // ───────── branding: soubory a logo ─────────
   async function pridejBrand(files) {
     for (const f of files) {
-      try { const s = await pripravSoubor(f); await DB.uloz(s); soubory.push(s); }
-      catch (e) { toast(`${f.name}: ${e.message}`); }
+      try {
+        const s = await zpracujSoubor(f);
+        const z = { id: 'b_' + noveId(), druh: 'brand', typ: s.druh, nazev: f.name, velikost: s.velikost || f.size, poslat: true, blok: s.blok, nahled: s.nahled };
+        if (z.blok.type === 'document' && z.blok.source.type === 'text') z.blok.source.data = z.blok.source.data.slice(0, 300000);
+        await DB.uloz('soubory', z); soubory.push(z);
+      } catch (e) { toast(`${f.name}: ${e.message}`); }
     }
-    vykresliBrandSoubory(); vykresliWebStitky();
+    vykresliBrandSoubory(); vykresliInfoVstup();
   }
   function vykresliBrandSoubory() {
     const el = $('#seznamBrand');
-    el.innerHTML = soubory.map((s) => `<div class="soubor" data-id="${s.id}"><div class="typ">${s.nahled ? `<img src="${s.nahled}" alt="">` : esc(s.typ)}</div><div class="jm"><b title="${esc(s.nazev)}">${esc(s.nazev)}</b><small>${velikost(s.velikost)}</small></div><label><input type="checkbox" data-poslat ${s.poslat ? 'checked' : ''}> Posílat AI</label><button class="smaz" title="Odebrat" aria-label="Odebrat">×</button></div>`).join('')
-      || '<small style="margin:0">Zatím žádné soubory.</small>';
+    el.innerHTML = soubory.map((s) => `<div class="soubor" data-id="${s.id}"><div class="typ">${s.nahled ? `<img src="${s.nahled}" alt="">` : esc(s.typ)}</div><div class="jm"><b title="${esc(s.nazev)}">${esc(s.nazev)}</b><small>${velikost(s.velikost)}</small></div><label><input type="checkbox" data-poslat ${s.poslat ? 'checked' : ''}> Posílat AI</label><button class="smaz" aria-label="Odebrat">×</button></div>`).join('') || '<small style="margin:0">Zatím žádné soubory.</small>';
     el.querySelectorAll('.soubor').forEach((r) => {
       const s = soubory.find((x) => x.id === r.dataset.id);
-      r.querySelector('[data-poslat]').onchange = async (e) => { s.poslat = e.target.checked; await DB.uloz(s); vykresliWebStitky(); };
-      r.querySelector('.smaz').onclick = async () => { await DB.smaz(s.id); soubory = soubory.filter((x) => x !== s); vykresliBrandSoubory(); vykresliWebStitky(); };
+      r.querySelector('[data-poslat]').onchange = async (e) => { s.poslat = e.target.checked; await DB.uloz('soubory', s); vykresliInfoVstup(); };
+      r.querySelector('.smaz').onclick = async () => { await DB.smaz('soubory', s.id); soubory = soubory.filter((x) => x !== s); vykresliBrandSoubory(); vykresliInfoVstup(); };
     });
   }
   const up = $('#uploadBrand');
   up.addEventListener('click', () => $('#souborBrand').click());
-  up.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#souborBrand').click(); });
   up.addEventListener('dragover', (e) => { e.preventDefault(); up.classList.add('nad'); });
   up.addEventListener('dragleave', () => up.classList.remove('nad'));
-  up.addEventListener('drop', (e) => { e.preventDefault(); up.classList.remove('nad'); pridejBrand([...e.dataTransfer.files]); });
+  up.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); up.classList.remove('nad'); pridejBrand([...e.dataTransfer.files]); });
   $('#souborBrand').addEventListener('change', (e) => { pridejBrand([...e.target.files]); e.target.value = ''; });
-
-  // logo
-  function vykresliLogoNahled() { $('#bLogoNahled').innerHTML = logo ? `<img src="${logo}" alt="">` : `<div class="logo" style="transform:scale(.38)">${slovniZnacka($('#bNazev').value || N.brand.nazev)}</div>`; }
+  function vykresliLogoNahled() { $('#bLogoNahled').innerHTML = logo ? `<img src="${logo}" alt="">` : `<div class="logo" style="transform:scale(.36)">${slovniZnacka($('#bNazev').value || N.brand.nazev)}</div>`; }
   $('#btnLogo').addEventListener('click', () => $('#souborLogo').click());
   $('#souborLogo').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-    try {
-      logo = f.type === 'image/svg+xml' ? await dataUrl(f) : await zmensiObrazek(f, 800, 'image/png');
-      await DB.uloz({ id: 'logo', druh: 'logo', data: logo }); vykresliLogoNahled(); vykresliZnacku();
-    } catch (err) { toast(err.message); }
+    try { logo = f.type === 'image/svg+xml' ? await dataUrl(f) : await zmensiObrazek(f, 800, 'image/png'); await DB.uloz('soubory', { id: 'logo', druh: 'logo', data: logo }); vykresliLogoNahled(); vykresliZnacku(); if (!aktivni) vykresliKonverzaci(); }
+    catch (err) { toast(err.message); }
   });
-  $('#btnLogoSmaz').addEventListener('click', async () => { logo = null; await DB.smaz('logo'); vykresliLogoNahled(); vykresliZnacku(); });
+  $('#btnLogoSmaz').addEventListener('click', async () => { logo = null; await DB.smaz('soubory', 'logo'); vykresliLogoNahled(); vykresliZnacku(); if (!aktivni) vykresliKonverzaci(); });
 
   // ───────── nastavení ─────────
   function prepniSekci(id) {
@@ -506,78 +607,98 @@
     $$('.okno .sekce').forEach((s) => s.classList.toggle('skryt', s.dataset.sekce !== id));
   }
   $$('#nastaveniMenu button').forEach((b) => b.addEventListener('click', () => prepniSekci(b.dataset.sekce)));
-  const radio = (jmeno, hodnota) => { const r = document.querySelector(`input[name="${jmeno}"][value="${hodnota}"]`); if (r) r.checked = true; };
-  const radioHodnota = (jmeno) => document.querySelector(`input[name="${jmeno}"]:checked`)?.value;
-  let odkazyEdit = [];
-
+  const radio = (j, h) => { const r = document.querySelector(`input[name="${j}"][value="${h}"]`); if (r) r.checked = true; };
+  const radioH = (j) => document.querySelector(`input[name="${j}"]:checked`)?.value;
   $('#predvolbyAgent').innerHTML = Object.entries(AGENTI).map(([k, a]) => `<button data-agent="${k}">${esc(a.nazev)}</button>`).join('');
   $$('[data-agent]').forEach((b) => b.addEventListener('click', () => { const a = AGENTI[b.dataset.agent]; $('#aJmeno').value = a.jmeno; $('#aRole').value = a.role; radio('ton', a.ton); }));
 
+  let odkazyEdit = [];
   function vykresliOdkazyEdit() {
-    $('#editOdkazy').innerHTML = odkazyEdit.map((o, i) => `<div class="radek"><input type="text" data-i="${i}" data-k="n" value="${esc(o.n)}" placeholder="Název"><input type="text" data-i="${i}" data-k="u" value="${esc(o.u)}" placeholder="https://…"><button data-nahoru="${i}" title="Výš">↑</button><button data-dolu="${i}" title="Níž">↓</button><button data-pryc="${i}" title="Odebrat">×</button></div>`).join('');
+    $('#editOdkazy').innerHTML = odkazyEdit.map((o, i) => `<div class="radek"><input type="text" data-i="${i}" data-k="n" value="${esc(o.n)}" placeholder="Název"><input type="text" data-i="${i}" data-k="u" value="${esc(o.u)}" placeholder="https://…"><button data-nahoru="${i}">↑</button><button data-dolu="${i}">↓</button><button data-pryc="${i}">×</button></div>`).join('');
     $$('#editOdkazy input').forEach((inp) => inp.addEventListener('input', () => { odkazyEdit[+inp.dataset.i][inp.dataset.k] = inp.value; }));
-    $$('[data-nahoru]').forEach((b) => b.onclick = () => { const i = +b.dataset.nahoru; if (i > 0) { [odkazyEdit[i - 1], odkazyEdit[i]] = [odkazyEdit[i], odkazyEdit[i - 1]]; vykresliOdkazyEdit(); } });
-    $$('[data-dolu]').forEach((b) => b.onclick = () => { const i = +b.dataset.dolu; if (i < odkazyEdit.length - 1) { [odkazyEdit[i + 1], odkazyEdit[i]] = [odkazyEdit[i], odkazyEdit[i + 1]]; vykresliOdkazyEdit(); } });
-    $$('[data-pryc]').forEach((b) => b.onclick = () => { odkazyEdit.splice(+b.dataset.pryc, 1); vykresliOdkazyEdit(); });
+    $$('[data-nahoru]').forEach((b) => { b.onclick = () => { const i = +b.dataset.nahoru; if (i > 0) { [odkazyEdit[i - 1], odkazyEdit[i]] = [odkazyEdit[i], odkazyEdit[i - 1]]; vykresliOdkazyEdit(); } }; });
+    $$('[data-dolu]').forEach((b) => { b.onclick = () => { const i = +b.dataset.dolu; if (i < odkazyEdit.length - 1) { [odkazyEdit[i + 1], odkazyEdit[i]] = [odkazyEdit[i], odkazyEdit[i + 1]]; vykresliOdkazyEdit(); } }; });
+    $$('[data-pryc]').forEach((b) => { b.onclick = () => { odkazyEdit.splice(+b.dataset.pryc, 1); vykresliOdkazyEdit(); }; });
   }
   $('#btnPridatOdkaz').addEventListener('click', () => { odkazyEdit.push({ n: '', u: 'https://' }); vykresliOdkazyEdit(); });
 
-  function otevriNastaveni(sekce = 'hledani') {
-    radio('model', N.model); $('#nWeb').checked = N.web; $('#nMaxHledani').value = N.maxHledani; $('#nMaxHledaniHodnota').textContent = N.maxHledani;
-    $('#nCz').checked = N.cz; $('#nPovolene').value = N.povolene; $('#nBlokovane').value = N.blokovane; radio('delka', N.delka); radio('jazyk', N.jazyk); radio('tabulky', N.tabulky);
-    $('#aJmeno').value = N.agent.jmeno; $('#aRole').value = N.agent.role; radio('ton', N.agent.ton); $('#aOMne').value = N.agent.oMne; $('#aZdroje').checked = N.agent.zdroje;
+  function vykresliPametEdit(zvyraznit) {
+    const q = $('#hledatPamet').value.trim().toLowerCase();
+    const sez = ulohy.filter((u) => u.zpravy.length).filter((u) => !q || (u.nazev + ' ' + (u.shrnuti || '')).toLowerCase().includes(q)).sort((a, b) => b.upraveno - a.upraveno);
+    $('#seznamPamet').innerHTML = sez.map((u) => `<div class="pamet-polozka" data-id="${u.id}"><div class="h"><b title="${esc(u.nazev)}">${esc(u.nazev)}</b><small>${datum(u.upraveno)}</small><label><input type="checkbox" data-vpameti ${u.vPameti !== false ? 'checked' : ''}> v paměti</label></div><textarea data-shrnuti placeholder="${u.shrnuti ? '' : 'Zatím bez shrnutí – použije se výňatek z konverzace.'}">${esc(u.shrnuti || '')}</textarea><div style="display:flex; gap:6px; margin-top:4px"><button class="tl-male" data-preshrnout>↻ Shrnout znovu</button><button class="tl-male" data-otevrit>Otevřít</button></div></div>`).join('') || '<small>Zatím žádné úlohy.</small>';
+    $$('#seznamPamet .pamet-polozka').forEach((el) => {
+      const u = ulohy.find((x) => x.id === el.dataset.id);
+      el.querySelector('[data-vpameti]').onchange = (e) => { u.vPameti = e.target.checked; ulozUlohu(u); vykresliSeznam(); };
+      el.querySelector('[data-shrnuti]').onchange = (e) => { u.shrnuti = e.target.value.trim(); ulozUlohu(u); vykresliSeznam(); };
+      el.querySelector('[data-preshrnout]').onclick = async (e) => { e.target.textContent = 'Shrnuji…'; await shrnout(u); vykresliPametEdit(); };
+      el.querySelector('[data-otevrit]').onclick = () => { zavriNastaveni(); otevriUlohu(u.id); };
+      if (zvyraznit === u.id) setTimeout(() => { el.scrollIntoView({ block: 'center' }); el.querySelector('textarea').focus(); }, 50);
+    });
+  }
+  $('#hledatPamet').addEventListener('input', () => vykresliPametEdit());
+  $('#pPocet').addEventListener('input', (e) => { $('#pPocetHodnota').textContent = e.target.value; });
+
+  function otevriNastaveni(sekce = 'pamet', zvyraznit) {
+    $('#pPouzivat').checked = N.pamet.pouzivat; $('#pShrnovat').checked = N.pamet.shrnovat; $('#pPocet').value = N.pamet.pocet; $('#pPocetHodnota').textContent = N.pamet.pocet; $('#pTrvale').value = N.pamet.trvale;
+    radio('model', N.model); $('#oJenText').checked = N.jenText; radio('tabulky', N.tabulky); radio('delka', N.delka); radio('sablona', N.sablona);
+    $('#oJmeno').value = N.uzivatel.jmeno; $('#oFunkce').value = N.uzivatel.funkce; $('#oFirma').value = N.uzivatel.firma;
+    $('#aJmeno').value = N.agent.jmeno; $('#aRole').value = N.agent.role; radio('ton', N.agent.ton); $('#aOMne').value = N.agent.oMne;
     $('#bNazev').value = N.brand.nazev; $('#bPodtitul').value = N.brand.podtitul; $('#bBarva').value = N.brand.barva; $('#bPopis').value = N.brand.popis;
     odkazyEdit = N.odkazy.map((o) => ({ ...o })); vykresliOdkazyEdit();
-    vykresliBrandSoubory(); vykresliLogoNahled();
+    vykresliBrandSoubory(); vykresliLogoNahled(); $('#hledatPamet').value = ''; vykresliPametEdit(zvyraznit);
     $('#stavPrihlaseni').textContent = heslo ? '✓ Přihlášeno – AI je k dispozici.' : 'Nepřihlášeno.';
-    prepniSekci(sekce);
-    $('#clonaNastaveni').classList.remove('skryt');
+    prepniSekci(sekce); $('#clonaNastaveni').classList.remove('skryt');
   }
-  $('#nMaxHledani').addEventListener('input', (e) => { $('#nMaxHledaniHodnota').textContent = e.target.value; });
   $('#bNazev').addEventListener('input', vykresliLogoNahled);
   $('#btnBarvaVychozi').addEventListener('click', () => { $('#bBarva').value = '#f2c12e'; });
   $('#btnNastaveni').addEventListener('click', () => otevriNastaveni());
+  $('#btnPamet').addEventListener('click', () => otevriNastaveni('pamet'));
   const zavriNastaveni = () => $('#clonaNastaveni').classList.add('skryt');
   $('#btnZavritNastaveni').addEventListener('click', zavriNastaveni);
   $('#clonaNastaveni').addEventListener('click', (e) => { if (e.target.id === 'clonaNastaveni') zavriNastaveni(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { zavriNastaveni(); $('#clonaHeslo').classList.add('skryt'); } });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { zavriNastaveni(); zavriMenu(); $('#clonaHeslo').classList.add('skryt'); } });
   $('#btnUlozitNastaveni').addEventListener('click', () => {
-    N.model = radioHodnota('model') || N.model; N.web = $('#nWeb').checked; N.maxHledani = +$('#nMaxHledani').value; N.cz = $('#nCz').checked;
-    N.povolene = $('#nPovolene').value.trim(); N.blokovane = $('#nBlokovane').value.trim(); N.delka = radioHodnota('delka') || N.delka; N.jazyk = radioHodnota('jazyk') || N.jazyk; N.tabulky = radioHodnota('tabulky') || N.tabulky;
-    N.agent = { jmeno: $('#aJmeno').value.trim(), role: $('#aRole').value.trim(), ton: radioHodnota('ton') || 'vecny', oMne: $('#aOMne').value.trim(), zdroje: $('#aZdroje').checked };
+    N.pamet = { pouzivat: $('#pPouzivat').checked, shrnovat: $('#pShrnovat').checked, pocet: +$('#pPocet').value, trvale: $('#pTrvale').value.trim() };
+    N.model = radioH('model') || N.model; N.jenText = $('#oJenText').checked; N.tabulky = radioH('tabulky') || N.tabulky; N.delka = radioH('delka') || N.delka; N.sablona = radioH('sablona') || N.sablona;
+    N.uzivatel = { jmeno: $('#oJmeno').value.trim(), funkce: $('#oFunkce').value.trim(), firma: $('#oFirma').value.trim() };
+    N.agent = { jmeno: $('#aJmeno').value.trim(), role: $('#aRole').value.trim(), ton: radioH('ton') || 'vecny', oMne: $('#aOMne').value.trim() };
     N.brand = { nazev: $('#bNazev').value.trim() || 'pushbutton', podtitul: $('#bPodtitul').value.trim(), barva: $('#bBarva').value, popis: $('#bPopis').value.trim() };
     N.odkazy = odkazyEdit.filter((o) => o.n.trim() && o.u.trim() && o.u.trim() !== 'https://').map((o) => ({ n: o.n.trim(), u: o.u.trim() }));
-    ulozN(); vykresliZnacku(); vykresliListu(); vykresliWebStitky(); vykresliUcet(); if (V) vykresliVysledky(); zavriNastaveni(); toast('Nastavení uloženo');
+    ulozN(); vykresliVse(); vykresliKonverzaci(); zavriNastaveni(); toast('Nastavení uloženo');
   });
   $('#btnOdhlasit').addEventListener('click', () => { odhlasit(); $('#stavPrihlaseni').textContent = 'Nepřihlášeno.'; toast('Odhlášeno'); });
-  $('#btnSmazHistorii').addEventListener('click', () => { N.historie = []; ulozN(); toast('Historie smazána'); });
+  $('#btnSmazVse').addEventListener('click', async () => {
+    if (!confirm('Opravdu smazat všechny úlohy včetně paměti? Doporučuji nejdřív stáhnout zálohu.')) return;
+    await DB.vymaz('ulohy'); ulohy = []; aktivni = null; history.replaceState(null, '', location.pathname); vykresliVse(); vykresliKonverzaci(); toast('Úlohy smazány');
+  });
   $('#btnExport').addEventListener('click', async () => {
-    const vse = await DB.vse();
-    const blob = new Blob([JSON.stringify({ verze: 1, nastaveni: N, soubory: vse }, null, 1)], { type: 'application/json' });
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `pushbutton-nastaveni-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    const data = { verze: 2, nastaveni: N, soubory: await DB.vse('soubory'), ulohy: await DB.vse('ulohy') };
+    stahni(new Blob([JSON.stringify(data)], { type: 'application/json' }), `pushbutton-zaloha-${new Date().toISOString().slice(0, 10)}.json`);
   });
   $('#btnImport').addEventListener('click', () => $('#souborImport').click());
   $('#souborImport').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
     try {
       const d = JSON.parse(await f.text()); if (!d.nastaveni) throw new Error('Soubor není záloha pushbutton.');
-      LS.set('pb_web', d.nastaveni); N = nacti();
-      if (Array.isArray(d.soubory)) { await DB.vymaz(); for (const s of d.soubory) await DB.uloz(s); }
-      await nactiSoubory(); zavriNastaveni(); vykresliVse(); toast('Nastavení obnoveno ze zálohy');
+      LS.set('pb_chat', d.nastaveni); N = nactiNastaveni();
+      if (Array.isArray(d.soubory)) { await DB.vymaz('soubory'); for (const s of d.soubory) await DB.uloz('soubory', s); }
+      if (Array.isArray(d.ulohy)) { const ma = new Set(ulohy.map((u) => u.id)); for (const u of d.ulohy) if (!ma.has(u.id)) await DB.uloz('ulohy', u); }
+      await nactiData(); zavriNastaveni(); vykresliVse(); vykresliKonverzaci(); toast('Záloha obnovena');
     } catch (err) { toast(err.message); }
   });
 
   // ───────── start ─────────
-  async function nactiSoubory() {
-    const vse = await DB.vse();
-    soubory = vse.filter((s) => s.druh === 'brand');
-    logo = vse.find((s) => s.id === 'logo')?.data || null;
+  async function nactiData() {
+    const s = await DB.vse('soubory');
+    soubory = s.filter((x) => x.druh === 'brand'); logo = s.find((x) => x.id === 'logo')?.data || null;
+    ulohy = (await DB.vse('ulohy')).map((u) => ({ ...u, zpravy: (u.zpravy || []).map((z) => ({ ...z, bezi: false })) }));
   }
-  function vykresliVse() { vykresliZnacku(); vykresliListu(); vykresliUcet(); vykresliWebStitky(); }
-  vykresliVse();
-  nactiSoubory().then(() => {
-    vykresliVse();
-    const q = new URLSearchParams(location.search).get('q');
-    if (q) hledat(q, { web: N.web, bezHistorie: true });
+  function vykresliVse() { vykresliZnacku(); vykresliListu(); vykresliUcet(); vykresliSeznam(); }
+  vykresliVse(); vykresliKonverzaci();
+  nactiData().then(() => {
+    const id = (location.hash.match(/u=([\w]+)/) || [])[1];
+    if (id && ulohy.some((u) => u.id === id)) otevriUlohu(id);
+    else { vykresliVse(); vykresliKonverzaci(); }
+    if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
   });
 })();

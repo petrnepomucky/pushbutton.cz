@@ -1,36 +1,18 @@
-# pushbutton.cz – vyhledávání s vlastní AI
+# pushbutton.cz – AI chat s pamětí
 
-Čistá vyhledávací stránka:
+Chat s vlastní AI (Claude API přes worker `ai-pushbutton-cz`). Nahoře je úzká lišta s odkazy, vlevo seznam úloh a uprostřed konverzace.
 
-- nahoře je lišta s odkazy na stránky v doméně,
-- uprostřed je pole na dotaz pro AI,
-- odpověď se zobrazí jako výsledky vyhledávání: AI přehled, karty po sekcích a související hledání.
+- **Úlohy** (konverzace) se ukládají v prohlížeči (IndexedDB) a po obnovení stránky zůstanou.
+- **Paměť:** po každé odpovědi model Haiku úlohu krátce shrne (zadání, řešení, klíčová data, rozhodnutí). U nového dotazu se v paměti najdou související úlohy (fulltext bez diakritiky) a jejich shrnutí dostane AI jako podklad. Odpověď ukáže, ze kterých úloh čerpala.
+- **Trvalé poznámky** v Nastavení → Paměť jdou s každým dotazem.
+- **Odpovědi:** jen text a tabulky (vypínatelné). Tabulky jako tabulka nebo CSV, ke stažení CSV. Tlačítko „⬇ Word“ uloží odpověď do šablony PS nebo do neutrální šablony.
+- **Přílohy:** PDF, Word, Excel, fotky, text (přetažením, sponkou nebo Ctrl+V).
+- **Nastavení:** paměť, odpovědi, agent, branding (logo, barva, soubory ke značce), horní lišta, účet a záloha (export a import všech úloh).
 
-Každé tvrzení z webu má číslovaný odkaz na zdroj. AI vrací jen text a tabulky a tabulky jde stáhnout jako CSV.
+## Nasazení
 
-- `public/` je stránka (`index.html`, `app.js`, `sablona.js` = kopie z `ai/public` kvůli vykreslení Markdownu).
-- `src/worker.js` předává `/api/*` do workeru **ai-pushbutton-cz** přes service binding. API klíč a heslo jsou jen tam.
-- `wrangler.jsonc` je worker `pushbutton-web` s doménami `pushbutton.cz` a `www.pushbutton.cz` (www přesměruje na pushbutton.cz).
+Automaticky přes GitHub Actions (`.github/workflows/cloudflare.yml`) při změně ve složce `web/`. Workflow potřebuje secret `CLOUDFLARE_API_TOKEN`. Worker `pushbutton-web` předává `/api/*` přes service binding do workeru `ai-pushbutton-cz`, kde jsou API klíč a heslo.
 
-## Nasazení (jednorázově)
+## Upozornění
 
-1. **Workers & Pages → Create → Import a repository** a vyberte `petrnepomucky/pushbutton.cz`.
-   - Project name: **`pushbutton-web`** (musí se shodovat s `wrangler.jsonc`)
-   - **Root directory: `web`**
-   - Build command nechte prázdné, Deploy command: `npx wrangler deploy`
-2. Žádné secrets tu nejsou potřeba, heslo i klíč bere worker `ai-pushbutton-cz`.
-3. Pokud nasazení hlásí, že doména `pushbutton.cz` už je používaná, odpojte ji ve starém workeru `pushbutton-cz` (Settings → Domains & Routes) a nasazení spusťte znovu.
-
-## Hledání na webu
-
-Odpovědi se zdroji vyžadují, aby bylo hledání na webu povolené v Claude Console (Settings → Privacy, „Web search“). Každé hledání se platí zvlášť, limit na jeden dotaz se nastavuje ve stránce (Nastavení → Vyhledávání).
-
-## Nastavení ve stránce (⚙)
-
-- **Vyhledávání:** model, hledání na webu, limit hledání, preference Česka, povolené a blokované weby, délka, jazyk, tabulky jako text nebo CSV.
-- **Agent:** jméno, role a pokyny, tón, kontext o vás, předvolby (obecný, technik správy nemovitostí, rešeršér, copywriter značky).
-- **Branding:** název, podtitul, logo, akcentní barva, popis značky a soubory k brandingu (PDF, obrázky, Word, text). Soubory označené „Posílat AI“ jdou s každým dotazem.
-- **Horní lišta:** odkazy.
-- **Účet a záloha:** odhlášení, export a import nastavení včetně souborů.
-
-Nastavení se ukládá v prohlížeči (soubory v IndexedDB). Na jiné zařízení ho přenesete zálohou.
+Data jsou jen v prohlížeči. Smazáním dat prohlížeče se smažou i úlohy, proto občas stáhněte zálohu (Nastavení → Účet a záloha).
