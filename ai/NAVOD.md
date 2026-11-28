@@ -1,0 +1,57 @@
+# AI pracoviště – ai.pushbutton.cz
+
+Webová stránka s vlastní AI (Claude API). Umí nahrávat soubory a vkládat odpovědi do firemní šablony ve Wordu.
+
+- `public/` je stránka: `index.html`, `app.js` a `sablona.js` (náhled a export do .docx).
+- `src/worker.js` je server na Cloudflaru. Drží API klíč a heslo a přeposílá dotazy do Claude API.
+- `wrangler.jsonc` je konfigurace workeru `pushbutton-ai` s doménou `ai.pushbutton.cz`.
+
+## Nasazení (jednorázově, přes Cloudflare dashboard)
+
+1. **Workers & Pages → Create → Import a repository** a vyberte `petrnepomucky/pushbutton.cz`.
+2. Nastavte:
+   - Project name: `pushbutton-ai`
+   - **Root directory: `ai`**
+   - Build command: nechte prázdné
+   - Deploy command: `npx wrangler deploy`
+3. Po prvním nasazení otevřete **Settings → Variables and Secrets** a přidejte dvě hodnoty typu **Secret**:
+   - `ANTHROPIC_API_KEY` – API klíč z platform.claude.com
+   - `APP_HESLO` – heslo pro vstup na stránku (zvolte dlouhé)
+4. Doména `ai.pushbutton.cz` se vytvoří sama podle `wrangler.jsonc`. Doména pushbutton.cz musí být ve stejném Cloudflare účtu. Kdyby se neobjevila, přidejte ji ručně v **Settings → Domains & Routes → Add → Custom domain**.
+
+Každý další push do větve `main`, který mění složku `ai/`, se nasadí automaticky.
+
+### Alternativa: příkazová řádka
+
+```bash
+cd ai
+npx wrangler deploy
+npx wrangler secret put ANTHROPIC_API_KEY
+npx wrangler secret put APP_HESLO
+```
+
+## Bezpečnost
+
+- API klíč není ve stránce ani v repozitáři. Je jen v Cloudflare Secrets.
+- Bez správného hesla server nic nepřepošle. Po špatném hesle čeká 0,8 s, aby se heslo nedalo hádat.
+- Na platform.claude.com si nastavte **měsíční limit útraty** (Settings → Limits).
+- Pokud chcete přihlašování e-mailem místo hesla, zapněte nad doménou **Cloudflare Access** (Zero Trust, zdarma do 50 uživatelů).
+- Konverzace se nikam neukládají. Soubory jdou jen do Claude API. Anthropic data z API standardně nepoužívá k trénování.
+
+## Vlastní šablona Word
+
+V Nastavení (⚙) nahrajte .docx se záhlavím a zápatím firmy. Na místo, kam se má vložit text, napište `{{OBSAH}}`.
+
+Další značky, které fungují i v záhlaví a zápatí: `{{NAZEV}}`, `{{DRUH}}`, `{{LOKALITA}}`, `{{DATUM}}`, `{{MESIC}}`, `{{ZPRACOVAL}}`, `{{FUNKCE}}`, `{{FIRMA}}`.
+
+Vestavěné šablony jsou dvě: **Pražské služby a.s.** (zelená a oranžová podle firemního vzoru technické zprávy) a **Neutrální**.
+
+## Modely
+
+| Přepínač | Model | Kdy použít |
+|---|---|---|
+| Rychlý | claude-haiku-5-5 | krátké dotazy, opravy textu |
+| Standard | claude-sonnet-5-5 | běžná práce, výchozí |
+| Přesný | claude-opus-5-5 | složité zprávy, rozpočty, kontrola smluv |
+
+Seznam povolených modelů je v `src/worker.js` (`MODELY`).

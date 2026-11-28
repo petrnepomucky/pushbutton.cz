@@ -1,0 +1,17 @@
+{
+  // AI pracoviště — ai.pushbutton.cz
+  // Tajné hodnoty se NEZAPISUJÍ sem, ale v Cloudflare → Settings → Variables and Secrets:
+  //   ANTHROPIC_API_KEY  … API klíč z platform.claude.com
+  //   APP_HESLO          … heslo pro vstup na stránku
+  "name": "pushbutton-ai",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS"
+  },
+  "routes": [
+    { "pattern": "ai.pushbutton.cz", "custom_domain": true }
+  ],
+  "observability": { "enabled": true }
+}
