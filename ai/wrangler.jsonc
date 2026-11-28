@@ -3,7 +3,7 @@
   // Tajné hodnoty se NEZAPISUJÍ sem, ale v Cloudflare → Settings → Variables and Secrets:
   //   ANTHROPIC_API_KEY  … API klíč z platform.claude.com
   //   APP_HESLO          … heslo pro vstup na stránku
-  "name": "pushbutton-ai",
+  "name": "ai-pushbutton-cz",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
   "assets": {

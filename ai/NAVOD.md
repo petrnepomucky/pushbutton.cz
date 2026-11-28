@@ -4,13 +4,13 @@ Webová stránka s vlastní AI (Claude API). Umí nahrávat soubory a vkládat o
 
 - `public/` je stránka: `index.html`, `app.js` a `sablona.js` (náhled a export do .docx).
 - `src/worker.js` je server na Cloudflaru. Drží API klíč a heslo a přeposílá dotazy do Claude API.
-- `wrangler.jsonc` je konfigurace workeru `pushbutton-ai` s doménou `ai.pushbutton.cz`.
+- `wrangler.jsonc` je konfigurace workeru `ai-pushbutton-cz` s doménou `ai.pushbutton.cz`.
 
 ## Nasazení (jednorázově, přes Cloudflare dashboard)
 
 1. **Workers & Pages → Create → Import a repository** a vyberte `petrnepomucky/pushbutton.cz`.
 2. Nastavte:
-   - Project name: `pushbutton-ai`
+   - Project name: `ai-pushbutton-cz`
    - **Root directory: `ai`**
    - Build command: nechte prázdné
    - Deploy command: `npx wrangler deploy`
