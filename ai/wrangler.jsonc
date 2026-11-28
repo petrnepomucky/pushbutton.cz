@@ -13,5 +13,8 @@
   "routes": [
     { "pattern": "ai.pushbutton.cz", "custom_domain": true }
   ],
+  "d1_databases": [
+    { "binding": "DB", "database_name": "pushbutton", "database_id": "59026808-76a3-4cac-8291-bc0993630c9c" }
+  ],
   "observability": { "enabled": true }
 }

@@ -116,6 +116,15 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
 .vstup .radek{display:flex; align-items:center; gap:4px}
 .vstup select{border:1px solid transparent; background:none; border-radius:12px; padding:4px 6px; font-size:13px; color:var(--sedy); cursor:pointer}
 .vstup select:hover{background:#f5f5f2}
+.vstup .revize{display:flex; align-items:center; gap:4px; font-size:12.5px; color:#5b4304; background:#fff6d6; border:1px solid #f0dc94; border-radius:12px; padding:3px 8px; white-space:nowrap; cursor:pointer}
+.revize-box{border:1px solid #f0dc94; background:#fffbea; border-radius:10px; padding:10px 12px; margin:6px 0 10px; font-size:14px}
+.revize-box ol{margin:6px 0 0; padding-left:20px; font-size:13px; color:#3c4043}
+.revize-box li{margin:3px 0}
+.revize-box del{color:#c5221f}
+.revize-box ins{color:#188038; text-decoration:none; font-weight:bold}
+.revize-box .kom{color:#5b4304; font-style:italic}
+.akce button.hl{background:#fff6d6; border-color:#f0dc94; color:#5b4304; font-weight:bold}
+.sync{font-size:11px}
 .vstup .info{font-size:12px; color:var(--svetly); margin-left:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
 .tl-odeslat{margin-left:auto; width:38px; height:38px; border-radius:50%; border:2px solid #3c4043; cursor:pointer; flex:none; background:radial-gradient(circle at 35% 30%, #ffe680, var(--akcent) 45%, var(--akcent2)); box-shadow:0 2px 0 #3c4043; display:grid; place-items:center; transition:transform .06s}
 .tl-odeslat:active{transform:translateY(2px); box-shadow:0 0 0 #3c4043}
@@ -223,7 +232,7 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
       <input class="hledat-ulohy" id="hledatUlohy" placeholder="Hledat v úlohách…" type="search">
     </div>
     <div class="seznam" id="seznam"></div>
-    <div class="dole"><span id="stavPameti"></span><button id="btnPamet">Paměť</button></div>
+    <div class="dole"><span id="stavPameti"></span><span class="sync" id="stavSync"></span><button id="btnPamet">Paměť</button></div>
   </aside>
   <div class="zastin" id="zastin"></div>
 
@@ -242,6 +251,7 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
             <option value="claude-sonnet-5-5">Standard</option>
             <option value="claude-opus-5-5">Přesný</option>
           </select>
+          <label class="revize skryt" id="revizeLbl" title="AI navrhne úpravy přiloženého Wordu a vrátí ho se sledovanými změnami a komentáři"><input type="checkbox" id="revizeChk" checked> Revize Wordu</label>
           <span class="info" id="infoVstup"></span>
           <button type="submit" class="tl-odeslat" id="btnOdeslat" aria-label="Odeslat" title="Odeslat (Enter)">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
@@ -249,7 +259,7 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
         </div>
         <input type="file" id="soubor" multiple class="skryt" accept=".pdf,.docx,.xlsx,.txt,.csv,.md,.json,.xml,.html,.htm,.eml,image/*,application/pdf">
       </form>
-      <div class="pod-vstupem">Úlohy se ukládají jen v tomto prohlížeči. AI může dělat chyby – důležité údaje si ověřte.</div>
+      <div class="pod-vstupem">Úlohy a paměť se synchronizují mezi vašimi zařízeními. AI může dělat chyby – důležité údaje si ověřte.</div>
     </div>
   </main>
 </div>
@@ -320,6 +330,7 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
           </div></div>
         <div class="pol"><span class="lab">Šablona pro „⬇ Word“</span>
           <div class="volby">
+            <label><input type="radio" name="sablona" value="vzor"> Vzor technické zprávy</label>
             <label><input type="radio" name="sablona" value="ps"> Pražské služby a.s.</label>
             <label><input type="radio" name="sablona" value="neutral"> Neutrální</label>
           </div>
@@ -340,6 +351,12 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
             <label><input type="radio" name="ton" value="formalni"> Formální</label>
             <label><input type="radio" name="ton" value="technicky"> Technický</label>
           </div></div>
+        <div class="pol"><span class="lab">Vzorové dokumenty (sdílené mezi zařízeními)</span>
+          <div class="soubory" id="seznamVzoru"></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px"><button class="tl-male" id="btnVzorDocx">⬆ Vzor technické zprávy (.docx)</button><button class="tl-male" id="btnVzorXlsx">⬆ Vzor rozpočtu (.xlsx)</button></div>
+          <input type="file" id="souborVzorDocx" accept=".docx" class="skryt"><input type="file" id="souborVzorXlsx" accept=".xlsx" class="skryt">
+          <label class="prepinac" style="margin-top:10px">Agent „Technické zprávy“ dostává vzor jako ukázku stylu <input type="checkbox" id="aVzorPosilat"></label>
+          <small>Podle vzoru se řídí struktura a styl textu a tlačítko „⬇ Word“ (šablona „Vzor“) z něj převezme záhlaví, zápatí, písma a vzhled tabulek. Autor dokumentu je vždy jméno ze Zpracoval.</small></div>
         <div class="pol"><label for="aOMne">Kontext o mně</label><textarea id="aOMne" style="min-height:80px" placeholder="Např. pracuji jako technik správy nemovitostí, řeším údržbu budov a veřejné zakázky v Praze."></textarea></div>
       </div>
 
@@ -377,6 +394,8 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
           <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="tl-male" id="btnExport">⬇ Stáhnout zálohu (.json)</button><button class="tl-male" id="btnImport">⬆ Obnovit ze zálohy</button></div>
           <input type="file" id="souborImport" accept=".json" class="skryt">
           <small>Záloha obsahuje úlohy, paměť, nastavení, logo i soubory k brandingu. Heslo v ní není.</small></div>
+        <div class="pol"><span class="lab">Společná paměť</span><div id="stavSyncDetail" style="margin-bottom:6px; color:var(--sedy)"></div><button class="tl-male" id="btnSyncNyni">↻ Synchronizovat teď</button>
+          <small>Úlohy, paměť, nastavení a soubory se ukládají i na server (Cloudflare D1) a jsou stejné na všech zařízeních, kde se přihlásíte. Velké přílohy (nad ~0,5 MB) zůstávají jen v zařízení, kde byly nahrány.</small></div>
         <div class="pol"><span class="lab">Smazání</span><button class="tl-male" id="btnSmazVse" style="color:var(--cervena)">Smazat všechny úlohy</button></div>
       </div>
       <div class="spodek"><button class="tl" id="btnZavritNastaveni">Zavřít</button><button class="tl hlavni" id="btnUlozitNastaveni">Uložit</button></div>
@@ -385,6 +404,7 @@ body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
 </div>
 
 <script src="sablona.js"></script>
+<script src="dokumenty.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

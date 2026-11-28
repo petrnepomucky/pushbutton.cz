@@ -97,6 +97,32 @@ export default {
       });
     }
 
+    // Společná paměť (úlohy, soubory, nastavení) v databázi D1 – sdílená mezi zařízeními
+    if (url.pathname === '/api/data') {
+      if (!(await overHeslo(req, env))) return json({ chyba: 'Nesprávné heslo.' }, 401);
+      if (!env.DB) return json({ chyba: 'Chybí databáze D1 (binding DB).' }, 500);
+      const TYPY = ['ulohy', 'soubory', 'nastaveni'];
+      if (req.method === 'GET') {
+        const od = Number(url.searchParams.get('od')) || 0;
+        const { results } = await env.DB.prepare('SELECT typ, id, data, upraveno, smazano FROM zaznamy WHERE upraveno > ? ORDER BY upraveno').bind(od).all();
+        return json({ ted: Date.now(), zaznamy: results });
+      }
+      if (req.method === 'POST') {
+        let vstup; try { vstup = await req.json(); } catch { return json({ chyba: 'Neplatná data.' }, 400); }
+        const zaznamy = (Array.isArray(vstup.zaznamy) ? vstup.zaznamy : []).filter((z) => TYPY.includes(z.typ) && typeof z.id === 'string' && z.id.length < 100);
+        const prikazy = [];
+        for (const z of zaznamy) {
+          const data = z.smazano ? null : String(z.data ?? '');
+          if (data && data.length > 1900000) return json({ chyba: `Záznam ${z.id} je příliš velký.` }, 413);
+          prikazy.push(env.DB.prepare('INSERT INTO zaznamy (typ, id, data, upraveno, smazano) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT(typ, id) DO UPDATE SET data = excluded.data, upraveno = excluded.upraveno, smazano = excluded.smazano WHERE excluded.upraveno >= zaznamy.upraveno')
+            .bind(z.typ, z.id, data, Number(z.upraveno) || Date.now(), z.smazano ? 1 : 0));
+        }
+        if (prikazy.length) await env.DB.batch(prikazy);
+        return json({ ok: true, ulozeno: prikazy.length, ted: Date.now() });
+      }
+      return json({ chyba: 'Nepodporovaná metoda.' }, 405);
+    }
+
     if (url.pathname.startsWith('/api/')) return json({ chyba: 'Neznámá adresa.' }, 404);
     return env.ASSETS.fetch(req);
   },
