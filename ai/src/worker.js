@@ -60,10 +60,21 @@ export default {
       const telo = {
         model: MODELY.includes(vstup.model) ? vstup.model : VYCHOZI_MODEL,
         max_tokens: Math.min(Number(vstup.max_tokens) || 8000, MAX_TOKENU),
-        system: typeof vstup.system === 'string' ? vstup.system.slice(0, 20000) : undefined,
+        system: typeof vstup.system === 'string' ? vstup.system.slice(0, 60000) : undefined,
         messages: vstup.messages,
         stream: true,
       };
+
+      // Volitelné hledání na webu (vyhledávací stránka pushbutton.cz)
+      if (vstup.web && typeof vstup.web === 'object') {
+        const domeny = (x) => (Array.isArray(x) ? x : []).map((d) => String(d).trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(Boolean).slice(0, 20);
+        const nastroj = { type: 'web_search_20250305', name: 'web_search', max_uses: Math.min(Math.max(Number(vstup.web.max_uses) || 3, 1), 10) };
+        const povolene = domeny(vstup.web.allowed_domains), blokovane = domeny(vstup.web.blocked_domains);
+        if (povolene.length) nastroj.allowed_domains = povolene;
+        else if (blokovane.length) nastroj.blocked_domains = blokovane;
+        if (vstup.web.cz) nastroj.user_location = { type: 'approximate', country: 'CZ', city: 'Prague', region: 'Prague', timezone: 'Europe/Prague' };
+        telo.tools = [nastroj];
+      }
 
       const odpoved = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
