@@ -68,7 +68,7 @@
 
   function tabulkaVzor(rows, zar) {
     const n = Math.max(...rows.map((r) => r.length));
-    const vahy = Array.from({ length: n }, (_, c) => Math.min(40, Math.max(3, ...rows.map((r, i) => S.prostyText(r[c] ?? '').length * (i ? 1 : 0.6)))));
+    const vahy = Array.from({ length: n }, (_, c) => Math.min(40, Math.max(7, ...rows.map((r, i) => S.prostyText(r[c] ?? '').length * (i ? 1 : 0.7)))));
     const suma = vahy.reduce((a, b) => a + b, 0);
     const sirky = vahy.map((v) => Math.max(500, Math.floor((9634 * v) / suma)));
     const okraje = ['top', 'left', 'bottom', 'right'].map((s) => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="AAAAAA"/>`).join('');
