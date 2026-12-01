@@ -1,15 +1,28 @@
-# ai.pushbutton.cz – výstupy a export
+# pushbutton AI – ai.pushbutton.cz
 
-Vlevo chat (stejné chaty jako na pushbutton.cz, načtené z prohlížeče a synchronizované), vpravo vybraný výstup ve finální podobě – dokument ve firemní šabloně.
+Celá aplikace je na jednom místě: **ai.pushbutton.cz**. Vlevo seznam chatů, uprostřed konverzace s AI (Claude API).
+Promo stránka s odkazy na aplikace je na pushbutton.cz (složka `web/`).
 
-- **AI nejdřív rozpozná, co chcete:** dokument (zobrazí se vpravo v šabloně), e-mail (vpravo jako koncept s polem Komu/Kopie/Předmět – tlačítko „Otevřít v poště“ ho otevře ve výchozím poštovním programu, „Stáhnout pro Outlook“ uloží .eml, který se otevře jako koncept), obyčejnou odpověď (jen v chatu) nebo doplňující otázku, když zadání není jasné. Druh lze i vynutit volbou ve spodní liště (Automaticky, E-mail, Technická zpráva…).
-- Každý dokument je celý dokument. Karta „Výstup N“ v chatu ho zobrazí vpravo, šipky přepínají verze.
-- Nad dokumentem: šablona (Pražské služby / Neutrální / vlastní .docx), druh, název, lokalita, podpisový blok.
-- Export: **Word**, **PDF** (tisk), **Excel** (rozpočet se vzorci, slepý rozpočet, tabulky jako CSV), **Kopírovat** (formátovaně do Wordu/Outlooku), **Upravit** (ruční úprava textu).
-- „Poznámky pro zpracovatele“ na konci odpovědi se zobrazí žlutě nad dokumentem a do exportu nejdou.
-- Druh výstupu (Technická zpráva, Rozpočet, Shrnutí, Kontrola smlouvy, Dopis, Poptávka) se volí ve spodní liště chatu.
+## Funkce
 
-Kód je společný s pushbutton.cz – viz `web/NAVOD.md`.
+- **Paměť prohlížeče:** chaty se ukládají průběžně do IndexedDB, i rozepsaný text, přiložené soubory a rozpracovaná odpověď. Po návratu se otevře poslední chat tam, kde jste skončili.
+- **Synchronizace (správce):** po přihlášení heslem se chaty přes `/api/data` (D1) sdílejí mezi zařízeními.
+- **Přílohy:** PDF, Word, Excel, fotky, text (sponkou, přetažením nebo Ctrl+V).
+- **Hledání na webu** (přepínač „Web“): odpověď s aktuálními údaji, hledané dotazy nahoře, zdroje pod odpovědí.
+- **Rozšířené přemýšlení** (přepínač „Přemýšlení“): delší úvaha před odpovědí, shrnutí v rozbalovacím bloku.
+- **Verze odpovědí:** „Znovu“ i úprava vlastní zprávy (tužka u bubliny) vytvoří novou verzi, přepíná se šipkami ‹ 1 / 2 ›.
+- **Osobní pokyny** v Nastavení platí pro všechny chaty. Chaty jde označit hvězdičkou (Oblíbené). Bloky kódu mají tlačítko Kopírovat.
+- **Odpovědi bez vymyšlených jmen:** když AI nezná jméno kolegy nebo adresáta, píše obecně („kolega z provozu“, „Dobrý den,“).
+- **Zkratky:** Ctrl/⌘+Shift+O nový chat, Ctrl/⌘+K hledat v chatech.
+
+## Kód
+
+- `public/index.html`, `public/app.js`, `public/app.css` – aplikace v prohlížeči; `public/sablona.js` – převod Markdownu na HTML a čtení příloh Word.
+- `src/worker.js` – server na Cloudflaru: drží API klíč a heslo, přeposílá dotazy do Claude API.
+- `src/ucty.js` – účty s kredity a schvalování.
+- `wrangler.jsonc` – konfigurace workeru `ai-pushbutton-cz` s doménou `ai.pushbutton.cz`.
+
+Soubory se upravují přímo tady, nic se nikam nekopíruje. Předchozí verze jsou ve složce `archiv/`.
 
 ## Účty s kredity (pro ostatní uživatele)
 
@@ -19,7 +32,7 @@ Kdokoli si v přihlašovacím okně může **založit účet** (jméno, e-mail, 
 - Stejné žádosti jsou i v aplikaci: **Nastavení → Účty** (vidí jen správce přihlášený heslem). Tam jde také **dobíjet kredity** (+5, +20, jiný počet), blokovat a mazat účty.
 - Po schválení má účet **5 kreditů**. 1 kredit = 1 dotaz, pojmenování chatu kredit nestojí a chyba Claude API se vrací.
 - Uživatel s účtem nemá model Přesný (Opus), odpověď má nejvýš 16 000 tokenů a hledání na webu nejvýš 3 dotazy. Jeho chaty zůstávají jen v jeho prohlížeči. Do synchronizovaných chatů správce (`/api/data`) přístup nemá.
-- V cizím prohlížeči se místo výchozích údajů správce použije jméno z účtu a neutrální šablona.
+- V cizím prohlížeči se místo výchozích údajů správce (jméno, funkce, firma) použije jméno z účtu.
 - Tabulky `ucty` a `relace` si worker v D1 vytvoří sám při prvním použití.
 
 ### Jednorázové nastavení e-mailu (Cloudflare Email Routing)
@@ -34,18 +47,6 @@ Kdyby iCloud zprávy házel do nevyžádané pošty, označte první z nich jako
 Adresu správce a odesílatele lze změnit ve `wrangler.jsonc` (`vars` a `send_email`).
 
 Nákup kreditů (platba kartou / QR) zatím není – kredity dobíjí správce ručně.
-
----
-
-Původní návod k nasazení:
-
-# AI pracoviště – ai.pushbutton.cz
-
-Webová stránka s vlastní AI (Claude API). Umí nahrávat soubory a vkládat odpovědi do firemní šablony ve Wordu.
-
-- `public/` je stránka: `index.html`, `app.js` a `sablona.js` (náhled a export do .docx).
-- `src/worker.js` je server na Cloudflaru. Drží API klíč a heslo a přeposílá dotazy do Claude API.
-- `wrangler.jsonc` je konfigurace workeru `ai-pushbutton-cz` s doménou `ai.pushbutton.cz`.
 
 ## Nasazení (jednorázově, přes Cloudflare dashboard)
 
@@ -78,14 +79,6 @@ npx wrangler secret put APP_HESLO
 - Na platform.claude.com si nastavte **měsíční limit útraty** (Settings → Limits).
 - Pokud chcete přihlašování e-mailem místo hesla, zapněte nad doménou **Cloudflare Access** (Zero Trust, zdarma do 50 uživatelů).
 - Konverzace se nikam neukládají. Soubory jdou jen do Claude API. Anthropic data z API standardně nepoužívá k trénování.
-
-## Vlastní šablona Word
-
-V Nastavení (⚙) nahrajte .docx se záhlavím a zápatím firmy. Na místo, kam se má vložit text, napište `{{OBSAH}}`.
-
-Další značky, které fungují i v záhlaví a zápatí: `{{NAZEV}}`, `{{DRUH}}`, `{{LOKALITA}}`, `{{DATUM}}`, `{{MESIC}}`, `{{ZPRACOVAL}}`, `{{FUNKCE}}`, `{{FIRMA}}`.
-
-Vestavěné šablony jsou dvě: **Pražské služby a.s.** (zelená a oranžová podle firemního vzoru technické zprávy) a **Neutrální**.
 
 ## Modely
 

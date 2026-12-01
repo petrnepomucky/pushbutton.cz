@@ -1,7 +1,5 @@
 {
-  // Vyhledávací stránka pushbutton.cz
-  // Dotazy na AI předává workeru ai-pushbutton-cz přes service binding,
-  // takže API klíč a heslo jsou jen tam (žádné další secrets tady nejsou potřeba).
+  // Promo stránka pushbutton.cz – odkazy na aplikace (pushbutton AI běží na ai.pushbutton.cz)
   "name": "pushbutton-web",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
@@ -9,9 +7,6 @@
     "directory": "./public",
     "binding": "ASSETS"
   },
-  "services": [
-    { "binding": "AI", "service": "ai-pushbutton-cz" }
-  ],
   "routes": [
     { "pattern": "pushbutton.cz", "custom_domain": true },
     { "pattern": "www.pushbutton.cz", "custom_domain": true }
