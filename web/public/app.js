@@ -43,16 +43,18 @@
   // ───────── nastavení ─────────
   const MODELY = { 'claude-haiku-5-5': 'Rychlý', 'claude-sonnet-5-5': 'Standard', 'claude-opus-5-5': 'Přesný' };
   const PRESETY = {
-    volna: { nazev: 'Volné zadání', druh: 'Dokument', pokyn: 'Zpracuj zadání jako hotový dokument. Začni nadpisem první úrovně (# Název) a členi ho do sekcí ##.' },
+    auto: { nazev: 'Automaticky', druh: 'Dokument', pokyn: '' },
+    email: { nazev: 'E-mail', druh: 'E-mail', pokyn: 'Uživatel chce napsat e-mail – odpověz značkou [[EMAIL]] (pokud zadání není jasné, [[DOTAZ]]).' },
     tz: { nazev: 'Technická zpráva', druh: 'Technická zpráva', podpis: true, pokyn: 'Vypracuj technickou zprávu. Struktura: „# Název akce“, hned pod ním jeden řádek kurzívou s účelem (např. *Podklad pro výběrové řízení*), pak číslované sekce „## 1.  Identifikační údaje“ (tabulka Údaj | Hodnota: Název akce, Zadavatel, Zpracoval, Datum), „## 2.  Účel dokumentu“, popis stávajícího stavu, požadovaný rozsah plnění s podsekcemi „### 4.1  …“, dokumentace a reporting, cenové a platební podmínky, záruky, BOZP, přílohy – podle povahy akce. Piš věcně a konkrétně (počty, lhůty, normy ČSN), výčty jako odrážky, přehledy jako tabulky.' },
     rozpocet: { nazev: 'Rozpočet / výkaz', druh: 'Rozpočet', pokyn: 'Sestav položkový rozpočet nebo výkaz výměr: # Název akce, pak oddíly „### A) Název oddílu“ a pod každým tabulka P.č. | Popis položky | MJ | Množství | Jedn. cena bez DPH (Kč) | Cena celkem bez DPH (Kč). Na konci rekapitulace: Celkem bez DPH, DPH 21 %, Celkem s DPH. Výpočty dvakrát zkontroluj. U slepého rozpočtu nech ceny prázdné.' },
     shrnuti: { nazev: 'Shrnutí podkladů', druh: 'Shrnutí', pokyn: 'Shrň přiložené podklady: # Shrnutí – název podkladu, ## 1. Hlavní body, ## 2. Termíny, částky a smluvní strany (tabulka), ## 3. Povinnosti a rizika, ## 4. Doporučené další kroky.' },
     posudek: { nazev: 'Kontrola smlouvy / nabídky', druh: 'Posouzení', pokyn: 'Posuď přiložený dokument: # Posouzení – název dokumentu, ## 1. Předmět a strany, ## 2. Zjištění (tabulka: Článek | Zjištění | Závažnost | Návrh úpravy), ## 3. Doporučení. U právně sporných bodů doporuč ověření právníkem.' },
-    dopis: { nazev: 'Dopis / e-mail', druh: 'Dopis', pokyn: 'Napiš dopis nebo e-mail: # Předmět sdělení, pak oslovení, věcný text v odstavcích a zdvořilé zakončení s podpisem (jméno, funkce, firma).' },
+    dopis: { nazev: 'Dopis (tištěný)', druh: 'Dopis', pokyn: 'Napiš formální dopis k tisku na hlavičkovém papíře: # Předmět sdělení, pak oslovení, věcný text v odstavcích a zdvořilé zakončení s podpisem (jméno, funkce, firma).' },
     poptavka: { nazev: 'Poptávka', druh: 'Poptávka', pokyn: 'Připrav poptávku pro dodavatele: # Poptávka – předmět, ## 1. Předmět plnění, ## 2. Technická specifikace (tabulka položek s MJ a množstvím), ## 3. Termín a místo plnění, ## 4. Požadavky na nabídku, ## 5. Kontakt.' },
   };
-  const VYCHOZI = { model: 'claude-sonnet-5-5', typ: 'volna', sablona: 'ps', jmeno: 'Petr Nepomucký', funkce: 'Technik správy nemovitostí', firma: 'Pražské služby a.s.', lokalita: '' };
+  const VYCHOZI = { model: 'claude-sonnet-5-5', typ: 'auto', sablona: 'ps', jmeno: 'Petr Nepomucký', funkce: 'Technik správy nemovitostí', firma: 'Pražské služby a.s.', lokalita: '' };
   const N = Object.assign({}, VYCHOZI, LS.get('pb_nast', {}));
+  if (!PRESETY[N.typ]) N.typ = 'auto';
   const ulozN = () => LS.set('pb_nast', N);
 
   let heslo = SS.get('pb_heslo', null) || LS.get('pb_heslo', null) || LS.get('pb_ai_heslo', null);
@@ -84,6 +86,7 @@
     gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
     doc: I('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 13h8M8 17h5"/>', 16),
     redo: I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', 16),
+    mail: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', 16),
     search: I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16),
   };
   const znak = (pod) => `<span class="znak-tl" aria-hidden="true"></span><span class="znak-txt">pushbutton${pod ? `<small>${pod}</small>` : ''}</span>`;
@@ -152,11 +155,13 @@
           <header class="lista nastroje">
             <div class="verze"><button class="ikona" id="btnPred" title="Předchozí výstup">${IK.left}</button><span id="verze">Žádný výstup</span><button class="ikona" id="btnDalsi" title="Další výstup">${IK.right}</button></div>
             <div class="mezera"></div>
-            <button class="tl" id="btnUpravit" disabled>${IK.edit}<span>Upravit</span></button>
+            <button class="tl jen-dok" id="btnUpravit" disabled>${IK.edit}<span>Upravit</span></button>
             <button class="tl" id="btnKopirovat" disabled>${IK.copy}<span>Kopírovat</span></button>
-            <div class="obal-menu"><button class="tl" id="btnExcel" disabled><span>Excel</span>${IK.down}</button><div class="menu skryt" id="menuExcel"></div></div>
-            <button class="tl" id="btnPdf" disabled><span>PDF</span></button>
-            <button class="tl hlavni-tl" id="btnWord" disabled><span>Word</span></button>
+            <div class="obal-menu jen-dok"><button class="tl" id="btnExcel" disabled><span>Excel</span>${IK.down}</button><div class="menu skryt" id="menuExcel"></div></div>
+            <button class="tl jen-dok" id="btnPdf" disabled><span>PDF</span></button>
+            <button class="tl hlavni-tl jen-dok" id="btnWord" disabled><span>Word</span></button>
+            <button class="tl jen-email skryt" id="btnEml" title="Soubor .eml se v Outlooku otevře jako koncept k odeslání"><span>Stáhnout pro Outlook</span></button>
+            <button class="tl hlavni-tl jen-email skryt" id="btnPosta">${IK.mail}<span>Otevřít v poště</span></button>
           </header>
           <div class="pole-dok" id="poleDok">
             <label>Šablona<select id="vSablona"><option value="ps">Pražské služby</option><option value="neutral">Neutrální</option><option value="vlastni">Vlastní (.docx)</option></select></label>
@@ -211,7 +216,36 @@
   const nazevSouboru = (n, pr) => (String(n || 'pushbutton').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'pushbutton') + '.' + pr;
   function stahni(blob, jm) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = jm; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   const mdHtml = (t) => S.htmlBloky(S.parseMd(t));
-  const odpovedi = (u) => (u ? u.zpravy.map((z, i) => (z.role === 'assistant' && (z.text || z.bezi) ? i : -1)).filter((i) => i >= 0) : []);
+  // Druh odpovědi: AI začíná značkou [[DOKUMENT]] / [[EMAIL]] / [[ODPOVED]] / [[DOTAZ]] (jen na ai.pushbutton.cz)
+  const ZNACKY = { DOKUMENT: 'dokument', EMAIL: 'email', 'E-MAIL': 'email', ODPOVED: 'odpoved', 'ODPOVĚĎ': 'odpoved', DOTAZ: 'dotaz' };
+  function rozeber(z) {
+    const t = z.text || '';
+    const m = t.match(/^\s*\[\[\s*([A-Za-zÁ-Žá-ž-]+)\s*\]\][ \t]*\n?/);
+    let r;
+    if (m && ZNACKY[m[1].toUpperCase()]) r = { typ: ZNACKY[m[1].toUpperCase()], telo: t.slice(m[0].length), prefix: m[0] };
+    else if (z.bezi && /^\s*(\[[^\n]*)?$/.test(t)) r = { typ: null, telo: '', prefix: '' }; // značka se teprve píše
+    else r = { typ: !PRAC ? 'odpoved' : /^\s*#\s/.test(t) || slov(t) > 120 ? 'dokument' : 'odpoved', telo: t, prefix: '' };
+    if (r.typ === 'email') r.email = { ...rozeberEmail(r.telo), ...(z.email || {}) };
+    return r;
+  }
+  function rozeberEmail(t) {
+    const e = { komu: '', kopie: '', predmet: '', text: '' };
+    const radky = String(t).replace(/\r/g, '').split('\n'); let i = 0;
+    for (; i < radky.length; i++) {
+      const l = radky[i].trim();
+      if (/^-{3,}$/.test(l)) { i++; break; }
+      const m = l.match(/^\**\s*(Komu|Kopie|Cc|Předmět|Predmet|Subject|To)\s*\**\s*:\s*\**\s*(.*)$/i);
+      if (m) { const k = m[1].toLowerCase(), v = m[2].replace(/\*+$/, '').trim(); if (/^(komu|to)$/.test(k)) e.komu = v; else if (/^(kopie|cc)$/.test(k)) e.kopie = v; else e.predmet = v; continue; }
+      if (!l) continue;
+      break;
+    }
+    e.text = bezMd(radky.slice(i).join('\n')).trim();
+    for (const k of ['komu', 'kopie']) if (/doplnit|nezn|\?/i.test(e[k]) || !/@/.test(e[k])) e[k] = /@/.test(e[k]) ? e[k] : '';
+    return e;
+  }
+  const jeVystup = (z) => z.role === 'assistant' && (z.text || z.bezi) && (!PRAC || ['dokument', 'email'].includes(rozeber(z).typ));
+  const odpovedi = (u) => (u ? u.zpravy.map((z, i) => (jeVystup(z) ? i : -1)).filter((i) => i >= 0) : []);
+  const bezMd = (t) => String(t || '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1').replace(/^#+\s*/gm, '');
 
   // ───────── přihlášení ─────────
   let poPrihlaseni = null;
@@ -412,32 +446,44 @@
     return `<div class="zp-prilohy">${z.prilohy.map((p) => `<span class="cip" title="${esc(p.nazev)}${p.jenLokalne && !p.blok ? ' – obsah je jen na zařízení, kde byl nahrán' : ''}">${p.nahled ? `<img src="${p.nahled}" alt="">` : `<b>${esc(p.druh || '')}</b>`}${esc(p.nazev)}</span>`).join('')}</div>`;
   }
   function vystupKarta(u, z, i) {
-    const d = S.dokument(z.text || '');
+    const r = rozeber(z);
+    if (r.typ === 'email') {
+      const e = r.email, poradi = odpovedi(u).indexOf(i) + 1;
+      return `<button class="vystup-karta email${i === aktualniVyber() ? ' akt' : ''}" data-i="${i}">
+      <span class="vk-ikona">${IK.mail}</span>
+      <span class="vk-telo"><span class="vk-hlava">Výstup ${poradi} · E-mail</span>
+      <b>${esc(e.predmet || 'E-mail')}</b><span class="vk-ukazka">${e.komu ? 'Komu: ' + esc(e.komu) : esc(bezMd(e.text).slice(0, 140))}</span>
+      <span class="vk-meta">${z.bezi ? '<i class="bezi-tecka"></i> Píšu…' : 'Otevřít v poště →'}</span></span>
+    </button>`;
+    }
+    const d = S.dokument(r.telo || '');
     const poradi = odpovedi(u).indexOf(i) + 1;
-    const nazev = d.nazev || (z.text || '').replace(/[#*_|`>-]/g, ' ').trim().split(/\s+/).slice(0, 8).join(' ') || 'Výstup';
+    const nazev = d.nazev || (r.telo || '').replace(/[#*_|`>-]/g, ' ').trim().split(/\s+/).slice(0, 8).join(' ') || 'Výstup';
     const prvni = d.bloky.find((b) => b.t === 'p');
     const ukazka = prvni ? S.prostyText(prvni.text).slice(0, 140) : '';
     return `<button class="vystup-karta${i === aktualniVyber() ? ' akt' : ''}" data-i="${i}">
       <span class="vk-ikona">${IK.doc}</span>
-      <span class="vk-telo"><span class="vk-hlava">Výstup ${poradi}${z.typ && PRESETY[z.typ] && z.typ !== 'volna' ? ' · ' + esc(PRESETY[z.typ].nazev) : ''}</span>
+      <span class="vk-telo"><span class="vk-hlava">Výstup ${poradi}${z.typ && PRESETY[z.typ] && !['auto', 'volna', 'email'].includes(z.typ) ? ' · ' + esc(PRESETY[z.typ].nazev) : ''}</span>
       <b>${esc(nazev)}</b>${ukazka ? `<span class="vk-ukazka">${esc(ukazka)}</span>` : ''}
-      <span class="vk-meta">${z.bezi ? '<i class="bezi-tecka"></i> Píšu… ' : ''}${slov(z.text)} ${tvar(slov(z.text), 'slovo', 'slova', 'slov')}${z.upravenoRucne ? ' · upraveno' : ''}</span></span>
+      <span class="vk-meta">${z.bezi ? '<i class="bezi-tecka"></i> Píšu… ' : ''}${slov(r.telo)} ${tvar(slov(r.telo), 'slovo', 'slova', 'slov')}${z.upravenoRucne ? ' · upraveno' : ''}</span></span>
     </button>`;
   }
   function zpravaHtml(u, z, i) {
     if (z.role === 'user') return `<div class="zp uziv" data-i="${i}">${prilohyHtml(z)}${z.text ? `<div class="bublina">${esc(z.text).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
     const chyba = z.chyba ? `<div class="zp-chyba">${esc(z.chyba)} <button class="odkaz" data-akce="znovu" data-i="${i}">${IK.redo} Zkusit znovu</button></div>` : '';
-    if (PRAC && z.text) return `<div class="zp ai" data-i="${i}">${vystupKarta(u, z, i)}${chyba}</div>`;
+    const r = rozeber(z);
+    if (PRAC && (r.typ === 'dokument' || r.typ === 'email')) return `<div class="zp ai" data-i="${i}">${vystupKarta(u, z, i)}${chyba}</div>`;
+    if (z.bezi && !r.telo) return `<div class="zp ai" data-i="${i}"><div class="premyslim"><i class="bezi-tecka"></i> Přemýšlím…</div></div>`;
     const akce = z.text && !z.bezi ? `<div class="zp-akce">
         <button class="odkaz" data-akce="kopirovat" data-i="${i}">${IK.copy} Kopírovat</button>
         ${!PRAC ? `<button class="odkaz" data-akce="vystupy" data-i="${i}">${IK.doc} Do výstupů ${IK.ext}</button>` : ''}
         ${i === u.zpravy.length - 1 ? `<button class="odkaz" data-akce="znovu" data-i="${i}">${IK.redo} Znovu</button>` : ''}
         <span class="model">${esc(MODELY[z.model] || '')}</span></div>` : '';
-    return `<div class="zp ai" data-i="${i}"><div class="md">${mdHtml(z.text || '')}${z.bezi ? '<span class="kurzor"></span>' : ''}</div>${chyba}${akce}</div>`;
+    return `<div class="zp ai${r.typ === 'dotaz' ? ' dotaz' : ''}" data-i="${i}"><div class="md">${mdHtml(r.telo || '')}${z.bezi ? '<span class="kurzor"></span>' : ''}</div>${chyba}${akce}</div>`;
   }
   function uvodHtml() {
-    if (PRAC) return `<div class="uvod"><h2>Co připravíme?</h2><p>Vyberte chat z nabídky nahoře, nebo zadejte nový úkol. Hotový dokument se zobrazí vpravo ve firemní šabloně a stáhnete ho jako Word, PDF nebo Excel.</p>
-      <div class="navrhy">${['Technická zpráva na servis mostových vah', 'Slepý rozpočet na výměnu oken', 'Shrň přiloženou smlouvu a vypiš rizika'].map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+    if (PRAC) return `<div class="uvod"><h2>Co připravíme?</h2><p>Napište, co potřebujete. Dokument se zobrazí vpravo ve firemní šabloně (Word, PDF, Excel), e-mail jako koncept do pošty, na otázku dostanete odpověď tady v chatu.</p>
+      <div class="navrhy">${['Technická zpráva na servis mostových vah', 'Napiš e-mail dodavateli, ať pošle nabídku do pátku', 'Slepý rozpočet na výměnu oken'].map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
     return `<div class="uvod"><h2>Dobrý den${N.jmeno ? ', ' + esc(N.jmeno.split(' ')[0]) : ''}.</h2><p>Na co se chcete zeptat? Můžete přiložit PDF, Word, Excel i fotky.</p>
       <div class="navrhy">${['Shrň mi přiložený dokument', 'Pomoz mi napsat e-mail dodavateli', 'Vysvětli rozdíl mezi revizí a kontrolou'].map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
   }
@@ -468,7 +514,7 @@
     const k = e.target.closest('.vystup-karta'); if (k) { vyber = +k.dataset.i; upravuji = false; nastavHash(); $$('.vystup-karta').forEach((x) => x.classList.toggle('akt', x === k)); vykresliVystup(); prepniMobil('vystup'); return; }
     const b = e.target.closest('[data-akce]'); if (!b || !aktivni) return;
     const i = +b.dataset.i, z = aktivni.zpravy[i];
-    if (b.dataset.akce === 'kopirovat') kopirujText(z.text, mdHtml(z.text));
+    if (b.dataset.akce === 'kopirovat') { const t = rozeber(z).telo; kopirujText(t, mdHtml(t)); }
     else if (b.dataset.akce === 'znovu') znovu(aktivni);
     else if (b.dataset.akce === 'vystupy') {
       const u = aktivni; u.upraveno = Math.max(u.upraveno, Date.now() - 1); await ulozUlohu(u); await syncOdeslat();
@@ -512,12 +558,26 @@
     const kdo = N.jmeno ? `Uživatel: ${N.jmeno}${N.funkce ? ', ' + N.funkce : ''}${N.firma ? ', ' + N.firma : ''}.` : '';
     const zaklad = [`Jsi pushbutton, pracovní AI asistent. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej; co v podkladech chybí, označ [doplnit].'];
     if (!PRAC) return [...zaklad, 'Formátuj Markdownem: krátké odstavce, nadpisy ##, odrážky, tučné zvýraznění a tabulky. Nepiš HTML. Programový kód jen když o něj uživatel výslovně žádá.'].filter(Boolean).join('\n\n');
-    const p = PRESETY[typ] || PRESETY.volna;
+    const p = PRESETY[typ] || PRESETY.auto;
     return [...zaklad,
-      'Pracuješ na stránce výstupů: každá tvoje odpověď se zobrazí jako hotový dokument ve firemní šabloně a exportuje do Wordu, PDF nebo Excelu. Proto odpověz vždy CELÝM dokumentem v Markdownu: začni „# Název“, pak sekce ##, podsekce ###, odrážky, číslované seznamy a tabulky. Žádné úvodní ani závěrečné věty mimo dokument, žádný HTML ani programový kód.',
-      'Když uživatel chce úpravu předchozího výstupu, vrať znovu celý upravený dokument, ne jen změny.',
-      'Pokud potřebuješ zpracovateli něco vzkázat (nejasnosti, předpoklady, co doplnit), dej to úplně na konec pod nadpis „## Poznámky pro zpracovatele“ – tato část se do dokumentu nevkládá.',
-      `Druh výstupu: ${p.nazev}. ${p.pokyn}`,
+      `Pracuješ na stránce výstupů. Než odpovíš, pochop, co uživatel OPRAVDU chce – podle smyslu zadání, ne podle jednotlivých slov. První řádek odpovědi je VŽDY přesně jedna značka, podle které stránka s odpovědí naloží:
+
+[[DOKUMENT]] – chce dokument k uložení, tisku nebo odevzdání: technická zpráva, rozpočet, výkaz, posudek, poptávka jako příloha, zápis, formální dopis na hlavičkovém papíře. Zobrazí se ve firemní šabloně a exportuje do Wordu/PDF/Excelu. Napiš CELÝ dokument v Markdownu: „# Název“, sekce ##, podsekce ###, odrážky, tabulky. Žádné věty mimo dokument. Když chce úpravu dříve vytvořeného dokumentu, vrať celý upravený dokument.
+
+[[EMAIL]] – chce napsat, odpovědět nebo přeposlat e-mail, poslat někomu zprávu, „napiš mu/jí“, „odpověz na to“. E-mail se NEDÁVÁ do dokumentu – stránka ho otevře jako koncept v poštovním programu. Formát přesně:
+Komu: e-mailová adresa (jen když ji znáš ze zadání nebo podkladů, jinak nech prázdné)
+Kopie: (volitelné)
+Předmět: krátký věcný předmět
+---
+text e-mailu: oslovení, krátké odstavce, zdvořilé zakončení a podpis (jméno, funkce, firma, telefon jen když je známý). Prostý text bez Markdownu (žádné **, #, tabulky); výčty jako jednoduché odrážky „- “ jen když je to opravdu potřeba.
+
+[[ODPOVED]] – ptá se na informaci, radu, postup, vysvětlení nebo názor, chce něco spočítat či zkontrolovat, případně jen komentuje nebo děkuje. Odpověz normálně a stručně v Markdownu, bez dokumentu.
+
+[[DOTAZ]] – zadání je nejasné tak, že by výsledek byl pravděpodobně špatně (nevíš, zda chce e-mail nebo dokument, komu to je, nebo chybí zásadní údaje). Polož 1–3 krátké konkrétní otázky a nic dalšího nepiš. Neptej se zbytečně: co lze rozumně odhadnout, odhadni.
+
+Značky nikdy nekombinuj a nepiš nic před značkou.`,
+      'U dokumentu: pokud potřebuješ zpracovateli něco vzkázat (nejasnosti, předpoklady, co doplnit), dej to úplně na konec pod nadpis „## Poznámky pro zpracovatele“ – tato část se do dokumentu nevkládá.',
+      typ && typ !== 'auto' ? `Uživatel v nabídce zvolil druh výstupu: ${p.nazev}. ${p.pokyn} Drž se toho, pokud z dotazu zjevně nevyplývá, že chce něco jiného (např. se jen na něco ptá – pak [[ODPOVED]]).` : 'Druh výstupu urči sám podle zadání.',
       N.jmeno ? `Zpracovatel dokumentu je ${N.jmeno}${N.funkce ? ', ' + N.funkce : ''}.` : '',
     ].filter(Boolean).join('\n\n');
   }
@@ -589,7 +649,7 @@
     if (!odp.text && !odp.chyba) odp.chyba = 'Prázdná odpověď.';
     await ulozUlohu(u);
     vykresliSeznam();
-    if (aktivni === u) { vykresliKonverzaci(); if (PRAC && odp.text && !odp.chyba) oznacNovyVystup(); }
+    if (aktivni === u) { vykresliKonverzaci(); if (PRAC && odp.text && !odp.chyba && jeVystup(odp)) oznacNovyVystup(); }
     nastavOdesilani();
     if (!heslo) chciHeslo();
     if (odp.text && !u.nazevRucne && !u.pojmenovano) pojmenuj(u);
@@ -605,7 +665,7 @@
     u.pojmenovano = true;
     const prvni = u.zpravy.find((z) => z.role === 'user'), odp = u.zpravy.find((z) => z.role === 'assistant' && z.text);
     try {
-      const v = await zavolej({ model: 'claude-haiku-5-5', max_tokens: 40, system: 'Vymysli krátký český název chatu (2–6 slov) podle zadání. Odpověz jen názvem, bez uvozovek a tečky.', messages: [{ role: 'user', content: `Zadání: ${(prvni?.text || prvni?.prilohy?.map((p) => p.nazev).join(', ') || '').slice(0, 1500)}\n\nZačátek odpovědi: ${(odp?.text || '').slice(0, 600)}` }] });
+      const v = await zavolej({ model: 'claude-haiku-5-5', max_tokens: 40, system: 'Vymysli krátký český název chatu (2–6 slov) podle zadání. Odpověz jen názvem, bez uvozovek a tečky.', messages: [{ role: 'user', content: `Zadání: ${(prvni?.text || prvni?.prilohy?.map((p) => p.nazev).join(', ') || '').slice(0, 1500)}\n\nZačátek odpovědi: ${(odp ? rozeber(odp).telo : '').slice(0, 600)}` }] });
       const n = v.text.trim().replace(/^["„]|["“.]$/g, '').slice(0, 70);
       if (n && !u.nazevRucne) { u.nazev = n; await ulozUlohu(u); vykresliSeznam(); if (aktivni === u) vykresliTitul(); }
     } catch { /* název je jen bonus */ }
@@ -733,9 +793,9 @@
     return o.includes(vyber) ? vyber : o[o.length - 1];
   }
   function vystupData(z) {
-    const d = S.dokument(z.text || '');
+    const d = S.dokument(rozeber(z).telo || '');
     const m = z.vystup || {};
-    const p = PRESETY[z.typ] || PRESETY.volna;
+    const p = PRESETY[z.typ] || PRESETY.auto;
     return {
       d,
       sablona: m.sablona || N.sablona,
@@ -754,12 +814,18 @@
     $('#verze').textContent = z ? `Výstup ${poradi + 1} z ${o.length}` : 'Žádný výstup';
     $('#btnPred').disabled = poradi <= 0; $('#btnDalsi').disabled = poradi < 0 || poradi >= o.length - 1;
     const hotovo = !!(z && z.text && !z.bezi);
-    ['#btnUpravit', '#btnKopirovat', '#btnPdf', '#btnWord'].forEach((s) => { $(s).disabled = !hotovo; });
-    $('#btnExcel').disabled = !hotovo || !Dk.tabulkyZMd(z.text).length;
+    const r = z ? rozeber(z) : null, email = r?.typ === 'email';
+    ['#btnUpravit', '#btnKopirovat', '#btnPdf', '#btnWord', '#btnEml', '#btnPosta'].forEach((s) => { $(s).disabled = !hotovo; });
+    $('#btnExcel').disabled = !hotovo || email || !Dk.tabulkyZMd(r.telo).length;
+    $$('.jen-dok').forEach((el) => el.classList.toggle('skryt', email));
+    $$('.jen-email').forEach((el) => el.classList.toggle('skryt', !email));
+    $('#poleDok').classList.toggle('skryt', email);
     $('#poleDok').classList.toggle('neaktivni', !z);
     const platno = $('#platno');
+    if (!email) delete platno.dataset.email;
+    if (email) return vykresliEmail(z, i, r.email);
     if (!z) {
-      platno.innerHTML = `<div class="papir-prazdny"><div class="pp-ikona">${IK.doc}</div><b>Výstup se zobrazí zde</b><span>Zadejte úkol vlevo nebo otevřete chat z pushbutton.cz.<br>Hotový dokument stáhnete jako Word, PDF nebo Excel.</span></div>`;
+      platno.innerHTML = `<div class="papir-prazdny"><div class="pp-ikona">${IK.doc}</div><b>Výstup se zobrazí zde</b><span>Zadejte úkol vlevo nebo otevřete chat z pushbutton.cz.<br>Dokument stáhnete jako Word, PDF nebo Excel, e-mail otevřete rovnou v poště.</span></div>`;
       return;
     }
     const v = vystupData(z);
@@ -770,7 +836,7 @@
     $('#btnUpravit').classList.toggle('zapnuto', upravuji);
     $('#btnUpravit').querySelector('span').textContent = upravuji ? 'Hotovo' : 'Upravit';
     if (upravuji) {
-      if (!$('#editor')) { platno.innerHTML = `<div class="editor-obal"><p class="drobne">Úpravy textu (Markdown). Změny se ukládají průběžně a promítnou se do exportu.</p><textarea id="editor" spellcheck="true"></textarea></div>`; $('#editor').value = z.text; $('#editor').addEventListener('input', (e) => { z.text = e.target.value; z.upravenoRucne = true; aktivni.upraveno = Date.now(); clearTimeout(editCas); editCas = setTimeout(() => ulozUlohu(aktivni), 600); }); }
+      if (!$('#editor')) { platno.innerHTML = `<div class="editor-obal"><p class="drobne">Úpravy textu (Markdown). Změny se ukládají průběžně a promítnou se do exportu.</p><textarea id="editor" spellcheck="true"></textarea></div>`; $('#editor').value = r.telo; $('#editor').addEventListener('input', (e) => { z.text = r.prefix + e.target.value; z.upravenoRucne = true; aktivni.upraveno = Date.now(); clearTimeout(editCas); editCas = setTimeout(() => ulozUlohu(aktivni), 600); }); }
       return;
     }
     const sabl = v.sablona === 'neutral' ? 'neutral' : 'ps';
@@ -779,6 +845,53 @@
     const scroll = platno.scrollTop;
     platno.innerHTML = `${vlastni}${poz}${S.nahledHtml({ sablona: v.sablona === 'vlastni' ? 'neutral' : sabl, druh: v.druh, nazev: v.nazev, lokalita: v.lokalita, jmeno: N.jmeno, funkce: N.funkce, firma: N.firma, podpis: v.podpis, bloky: v.d.bloky })}${z.bezi ? '<div class="pise">Píšu…</div>' : ''}`;
     platno.scrollTop = scroll;
+  }
+  function vykresliEmail(z, i, e) {
+    const platno = $('#platno');
+    const klic = aktivni.id + ':' + i;
+    if (!z.bezi && platno.dataset.email === klic && $('#eText')) return; // nepřekreslovat během úprav
+    platno.dataset.email = z.bezi ? '' : klic;
+    platno.innerHTML = `<div class="posta">
+      <div class="posta-hlava"><span class="posta-ikona">${IK.mail}</span><b>Nový e-mail</b>${z.bezi ? '<span class="drobne">Píšu…</span>' : '<span class="drobne">Upravte a otevřete v poště</span>'}</div>
+      <label class="posta-radek"><span>Komu</span><input id="eKomu" type="email" multiple placeholder="adresa@firma.cz"></label>
+      <label class="posta-radek"><span>Kopie</span><input id="eKopie" placeholder=""></label>
+      <label class="posta-radek"><span>Předmět</span><input id="ePredmet"></label>
+      <textarea id="eText" spellcheck="true"></textarea>
+    </div>
+    <p class="drobne posta-info"><b>Otevřít v poště</b> vytvoří koncept ve výchozím poštovním programu (Outlook, Pošta, Gmail…). Delší e-mail raději přes <b>Stáhnout pro Outlook</b> – soubor .eml se otevře jako koncept připravený k odeslání.</p>`;
+    $('#eKomu').value = e.komu; $('#eKopie').value = e.kopie; $('#ePredmet').value = e.predmet; $('#eText').value = e.text;
+    const ta = $('#eText'); const vyska = () => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 4, 320) + 'px'; }; vyska();
+    const zmena = (k) => (ev) => {
+      z.email = { ...rozeberEmail(rozeber({ text: z.text }).telo), ...(z.email || {}), [k]: ev.target.value };
+      if (k === 'text') vyska();
+      aktivni.upraveno = Date.now(); clearTimeout(editCas); editCas = setTimeout(() => { ulozUlohu(aktivni); const k2 = $(`.vystup-karta[data-i="${i}"]`); if (k2) k2.outerHTML = vystupKarta(aktivni, z, i); }, 600);
+    };
+    $('#eKomu').addEventListener('input', zmena('komu')); $('#eKopie').addEventListener('input', zmena('kopie'));
+    $('#ePredmet').addEventListener('input', zmena('predmet')); $('#eText').addEventListener('input', zmena('text'));
+  }
+  function emailAktualni() { const z = vybranaZprava(); if (!z) return null; const r = rozeber(z); return r.typ === 'email' ? r.email : null; }
+  function otevritVPoste() {
+    const e = emailAktualni(); if (!e) return;
+    const q = [];
+    if (e.kopie) q.push('cc=' + encodeURIComponent(e.kopie));
+    if (e.predmet) q.push('subject=' + encodeURIComponent(e.predmet));
+    q.push('body=' + encodeURIComponent(bezMd(e.text).replace(/\r?\n/g, '\r\n')));
+    const url = 'mailto:' + encodeURIComponent(e.komu || '').replace(/%40/g, '@').replace(/%2C/gi, ',') + '?' + q.join('&');
+    if (url.length > 1900) toast('Dlouhý e-mail se v některých programech zkrátí – v tom případě použijte „Stáhnout pro Outlook“');
+    const a = document.createElement('a'); a.href = url; document.body.appendChild(a); a.click(); a.remove();
+  }
+  const b64utf8 = (t) => { const b = new TextEncoder().encode(t); let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
+  const hlavicka = (t) => (/[^\x20-\x7e]/.test(t) ? '=?UTF-8?B?' + b64utf8(t) + '?=' : t);
+  const adresy = (t) => String(t || '').split(/[,;]/).map((a) => a.trim()).filter(Boolean).map((a) => { const m = a.match(/^"?([^"<]*?)"?\s*<([^>]+)>$/); return m && m[1] ? hlavicka(m[1]) + ' <' + m[2] + '>' : a; }).join(', ');
+  function stahniEml() {
+    const e = emailAktualni(); if (!e) return;
+    const hr = '----=_pushbutton_' + Date.now().toString(36);
+    const zalom = (b) => b.replace(/.{1,76}/g, '$&\r\n');
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="font-family:Calibri,Arial,sans-serif;font-size:11pt">${mdHtml(e.text)}</body></html>`;
+    const hl = ['To: ' + adresy(e.komu), e.kopie ? 'Cc: ' + adresy(e.kopie) : '', 'Subject: ' + hlavicka(e.predmet || ''), 'X-Unsent: 1', 'MIME-Version: 1.0', `Content-Type: multipart/alternative; boundary="${hr}"`].filter(Boolean).join('\r\n');
+    const telo = `${hl}\r\n\r\n--${hr}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${zalom(b64utf8(bezMd(e.text)))}--${hr}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${zalom(b64utf8(html))}--${hr}--\r\n`;
+    stahni(new Blob([telo], { type: 'message/rfc822' }), nazevSouboru(e.predmet || 'email', 'eml'));
+    toast('Otevřete stažený soubor – zobrazí se jako koncept k odeslání');
   }
   let editCas;
   function vybranaZprava() { const i = aktualniVyber(); return i >= 0 ? aktivni.zpravy[i] : null; }
@@ -800,7 +913,7 @@
   function exportData() {
     const z = vybranaZprava(); if (!z || !z.text) return null;
     const v = vystupData(z);
-    return { z, v, dok: { sablona: v.sablona === 'neutral' ? 'neutral' : 'ps', druh: v.druh, nazev: v.nazev, lokalita: v.lokalita, jmeno: N.jmeno, funkce: N.funkce, firma: N.firma, podpis: v.podpis, bloky: v.d.bloky } };
+    return { z, v, telo: rozeber(z).telo, dok: { sablona: v.sablona === 'neutral' ? 'neutral' : 'ps', druh: v.druh, nazev: v.nazev, lokalita: v.lokalita, jmeno: N.jmeno, funkce: N.funkce, firma: N.firma, podpis: v.podpis, bloky: v.d.bloky } };
   }
   async function doWordu() {
     const x = exportData(); if (!x) return;
@@ -822,9 +935,10 @@
     setTimeout(() => window.print(), 50);
   }
   function kopirujVystup() {
+    const e = emailAktualni(); if (e) return kopirujText(bezMd(e.text), mdHtml(e.text));
     const x = exportData(); if (!x) return;
     const html = `${x.v.nazev ? `<h1>${esc(x.v.nazev)}</h1>` : ''}${S.htmlBloky(x.v.d.bloky)}`;
-    const text = S.parseMd(x.z.text).length ? x.z.text.split(/\n##\s*Pozn[aá]mky pro zpracovatele/i)[0].trim() : x.z.text;
+    const text = x.telo.split(/\n##\s*Pozn[aá]mky pro zpracovatele/i)[0].trim();
     kopirujText(text, html);
   }
   const cistaBunka = (t) => S.prostyText(String(t ?? '')).trim();
@@ -837,7 +951,7 @@
   }
   function excelMenu() {
     const x = exportData(); if (!x) return;
-    const tab = Dk.tabulkyZMd(x.z.text), rozp = tab.filter((t) => Dk.jeRozpocet(t.rows));
+    const tab = Dk.tabulkyZMd(x.telo), rozp = tab.filter((t) => Dk.jeRozpocet(t.rows));
     const m = $('#menuExcel');
     m.innerHTML = (rozp.length ? `<button data-x="vzorce">Rozpočet se vzorci (.xlsx)</button><button data-x="slepy">Slepý rozpočet (.xlsx)</button>` : '') + `<button data-x="csv">Tabulky jako CSV</button>`;
     m.classList.toggle('skryt');
@@ -846,9 +960,9 @@
     const b = e.target.closest('button'); if (!b) return; $('#menuExcel').classList.add('skryt');
     const x = exportData(); if (!x) return;
     const nazev = x.v.nazev || x.v.druh;
-    if (b.dataset.x === 'csv') { stahni(new Blob([naCsv(Dk.tabulkyZMd(x.z.text))], { type: 'text/csv;charset=utf-8' }), nazevSouboru(nazev, 'csv')); return toast('CSV staženo'); }
+    if (b.dataset.x === 'csv') { stahni(new Blob([naCsv(Dk.tabulkyZMd(x.telo))], { type: 'text/csv;charset=utf-8' }), nazevSouboru(nazev, 'csv')); return toast('CSV staženo'); }
     const slepy = b.dataset.x === 'slepy';
-    const tab = Dk.tabulkyZMd(x.z.text).filter((t) => Dk.jeRozpocet(t.rows));
+    const tab = Dk.tabulkyZMd(x.telo).filter((t) => Dk.jeRozpocet(t.rows));
     const blob = Dk.xlsxRozpocet(tab, { nazev, slepy, jmeno: N.jmeno, funkce: N.funkce, firma: (N.firma || '').toUpperCase().replace('A.S.', 'a.s.') });
     stahni(blob, (slepy ? 'Slepy_rozpocet_' : 'Rozpocet_') + nazevSouboru(nazev, 'xlsx')); toast(slepy ? 'Slepý rozpočet stažen' : 'Rozpočet se vzorci stažen');
   });
@@ -866,6 +980,8 @@
     $('#btnKopirovat').addEventListener('click', kopirujVystup);
     $('#btnWord').addEventListener('click', doWordu);
     $('#btnPdf').addEventListener('click', doPdf);
+    $('#btnPosta').addEventListener('click', otevritVPoste);
+    $('#btnEml').addEventListener('click', stahniEml);
     $('#btnExcel').addEventListener('click', (e) => { e.stopPropagation(); excelMenu(); });
     $('#vSablona').addEventListener('change', (e) => zmenMeta('sablona', e.target.value));
     $('#vDruh').addEventListener('input', (e) => zmenMeta('druh', e.target.value));

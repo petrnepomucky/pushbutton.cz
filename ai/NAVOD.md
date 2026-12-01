@@ -2,7 +2,8 @@
 
 Vlevo chat (stejné chaty jako na pushbutton.cz, načtené z prohlížeče a synchronizované), vpravo vybraný výstup ve finální podobě – dokument ve firemní šabloně.
 
-- Každá odpověď AI je celý dokument. Karta „Výstup N“ v chatu ho zobrazí vpravo, šipky přepínají verze.
+- **AI nejdřív rozpozná, co chcete:** dokument (zobrazí se vpravo v šabloně), e-mail (vpravo jako koncept s polem Komu/Kopie/Předmět – tlačítko „Otevřít v poště“ ho otevře ve výchozím poštovním programu, „Stáhnout pro Outlook“ uloží .eml, který se otevře jako koncept), obyčejnou odpověď (jen v chatu) nebo doplňující otázku, když zadání není jasné. Druh lze i vynutit volbou ve spodní liště (Automaticky, E-mail, Technická zpráva…).
+- Každý dokument je celý dokument. Karta „Výstup N“ v chatu ho zobrazí vpravo, šipky přepínají verze.
 - Nad dokumentem: šablona (Pražské služby / Neutrální / vlastní .docx), druh, název, lokalita, podpisový blok.
 - Export: **Word**, **PDF** (tisk), **Excel** (rozpočet se vzorci, slepý rozpočet, tabulky jako CSV), **Kopírovat** (formátovaně do Wordu/Outlooku), **Upravit** (ruční úprava textu).
 - „Poznámky pro zpracovatele“ na konci odpovědi se zobrazí žlutě nad dokumentem a do exportu nejdou.
