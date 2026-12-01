@@ -364,3 +364,41 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
   .pz-obsah tr, .pz-obsah h2, .pz-obsah h3 { break-inside: avoid; }
   .pz-obsah h2, .pz-obsah h3 { break-after: avoid; }
 }
+
+/* ── funkce chatu: přepínače, přemýšlení, hledání, zdroje, verze, úpravy, kód ── */
+.prepinac { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 9px; border: 1px solid transparent; border-radius: 999px; background: transparent; font-size: 13px; color: var(--text2); }
+.prepinac:hover { background: var(--bg3); color: var(--text); }
+.prepinac.zapnuto { background: #fdf4d6; border-color: var(--akcent); color: #7a5a00; }
+@media (max-width: 560px) { .prepinac span { display: none; } .prepinac { padding: 0 7px; } }
+
+.premysleni, .zdroje { margin: 0 0 12px; border: 1px solid var(--linka); border-radius: 10px; background: var(--bg2); font-size: 14px; }
+.premysleni summary, .zdroje summary { display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; list-style: none; color: var(--text2); user-select: none; }
+.premysleni summary::-webkit-details-marker, .zdroje summary::-webkit-details-marker { display: none; }
+.premysleni summary span, .zdroje summary span { flex: 1; }
+.premysleni summary svg:last-child, .zdroje summary svg:last-child { transition: transform .15s; }
+.premysleni[open] summary svg:last-child, .zdroje[open] summary svg:last-child { transform: rotate(90deg); }
+.premysleni > .md { padding: 2px 14px 10px; color: var(--text2); font-size: 13.5px; max-height: 420px; overflow-y: auto; border-top: 1px solid var(--linka); padding-top: 10px; }
+.zdroje { margin-top: 10px; }
+.zdroje ol { margin: 0; padding: 8px 14px 10px 34px; border-top: 1px solid var(--linka); }
+.zdroje li { margin: 4px 0; }
+.zdroje li a { text-decoration: none; color: var(--text); }
+.zdroje li a:hover { text-decoration: underline; }
+.zdroje li small { display: block; color: var(--text3); font-size: 12px; }
+.hledani-krok { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13.5px; color: var(--text2); }
+.hledani-krok small { color: var(--text3); }
+
+.verze-nav { display: inline-flex; align-items: center; gap: 2px; font-size: 12.5px; color: var(--text2); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.uziv-akce { margin: 0 -4px 0 0; opacity: 0; transition: opacity .12s; }
+.zp.uziv:hover .uziv-akce, .zp.uziv:focus-within .uziv-akce, .uziv-akce:has(.verze-nav) { opacity: 1; }
+@media (pointer: coarse) { .uziv-akce { opacity: 1; } }
+.uprava { width: min(100%, 620px); display: flex; flex-direction: column; gap: 8px; }
+.uprava textarea { width: 100%; min-height: 80px; resize: vertical; border: 1px solid var(--linka2); border-radius: 12px; padding: 10px 14px; background: var(--bg); line-height: 1.5; }
+.uprava-tl { display: flex; justify-content: flex-end; gap: 8px; }
+
+.md .kod { position: relative; margin: 0 0 12px; }
+.md .kod pre { margin: 0; padding-top: 34px; }
+.kod-kop { position: absolute; top: 6px; right: 6px; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--bg3); font-size: 12px; color: var(--text2); }
+.kod-kop:hover { color: var(--text); background: var(--linka); }
+
+.polozka .ikona.oblibeny { visibility: visible; color: var(--akcent2); }
+.okno textarea { width: 100%; border: 1px solid var(--linka2); border-radius: 8px; padding: 8px 10px; font-size: 14px; resize: vertical; background: var(--bg); }
