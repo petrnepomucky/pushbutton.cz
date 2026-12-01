@@ -2,6 +2,8 @@
 // Drží API klíč v tajnosti a přeposílá dotazy z prohlížeče do Claude API.
 // Statické soubory (stránka) obsluhuje Cloudflare z ./public.
 
+import { obsluzUcty, ucetZTokenu, odectiKredit, vratKredit } from './ucty.js';
+
 const MODELY = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const VYCHOZI_MODEL = 'claude-sonnet-5-5';
 const MAX_TOKENU = 32000; // odpovědi se streamují, takže delší limit nevadí
@@ -36,8 +38,12 @@ async function overHeslo(req, env) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
+
+    // Účty s kredity (registrace, přihlášení, schvalování, správa)
+    const ucty = await obsluzUcty(req, env, ctx, { jeSpravce: () => overHeslo(req, env) });
+    if (ucty) return ucty;
 
     if (url.pathname === '/api/prihlaseni' && req.method === 'POST') {
       if (!env.APP_HESLO || !env.ANTHROPIC_API_KEY) {
@@ -47,7 +53,14 @@ export default {
     }
 
     if (url.pathname === '/api/zprava' && req.method === 'POST') {
-      if (!(await overHeslo(req, env))) return json({ chyba: 'Nesprávné heslo.' }, 401);
+      // Přístup: správce heslem, nebo účet s kredity (x-token)
+      let ucet = null;
+      if (req.headers.get('x-token')) {
+        ucet = await ucetZTokenu(req, env);
+        if (!ucet) return json({ chyba: 'Přihlášení vypršelo. Přihlaste se znovu.' }, 401);
+        if (ucet.stav === 'ceka') return json({ chyba: 'Účet ještě čeká na schválení.' }, 403);
+        if (ucet.stav !== 'aktivni') return json({ chyba: 'Tento účet není povolený.' }, 403);
+      } else if (!(await overHeslo(req, env))) return json({ chyba: 'Nesprávné heslo.' }, 401);
       if (!env.ANTHROPIC_API_KEY) return json({ chyba: 'Na serveru chybí ANTHROPIC_API_KEY.' }, 500);
 
       const delka = Number(req.headers.get('content-length') || 0);
@@ -57,10 +70,27 @@ export default {
       try { vstup = await req.json(); } catch { return json({ chyba: 'Neplatný požadavek.' }, 400); }
       if (!Array.isArray(vstup.messages) || !vstup.messages.length) return json({ chyba: 'Chybí zpráva.' }, 400);
 
-      const model = MODELY.includes(vstup.model) ? vstup.model : VYCHOZI_MODEL;
+      let model = MODELY.includes(vstup.model) ? vstup.model : VYCHOZI_MODEL;
+      // Pojmenování chatu je drobnost – nestojí kredit, ale je omezené na krátký vstup i výstup
+      const jenNazev = vstup.ucel === 'nazev';
+      if (jenNazev) {
+        if (JSON.stringify(vstup.messages).length > 6000) return json({ chyba: 'Příliš dlouhé zadání pro název.' }, 400);
+        model = 'claude-haiku-5-5'; vstup.max_tokens = 40; vstup.web = null; vstup.premysleni = false;
+      }
+      // Účty: bez modelu Opus, kratší odpovědi, méně hledání
+      if (ucet && model === 'claude-opus-5-5') model = VYCHOZI_MODEL;
+      const strop = ucet ? 16000 : MAX_TOKENU;
+      if (ucet && vstup.web) vstup.web.max_uses = Math.min(Number(vstup.web.max_uses) || 3, 3);
+
+      let kredity = null;
+      if (ucet && !jenNazev) {
+        kredity = await odectiKredit(env, ucet.id);
+        if (kredity === null) return json({ chyba: 'Došly vám kredity. O dobití požádejte správce.', kredity: 0 }, 402);
+      }
+
       const telo = {
         model,
-        max_tokens: Math.min(Number(vstup.max_tokens) || 8000, MAX_TOKENU),
+        max_tokens: Math.min(Number(vstup.max_tokens) || 8000, strop),
         system: typeof vstup.system === 'string' ? vstup.system.slice(0, 60000) : undefined,
         messages: vstup.messages,
         stream: true,
@@ -98,14 +128,16 @@ export default {
       });
 
       if (!odpoved.ok) {
+        if (kredity !== null) await vratKredit(env, ucet.id).catch(() => {}); // chyba API kredit nestojí
         let zprava = `Claude API vrátilo chybu ${odpoved.status}.`;
         try { const e = await odpoved.json(); if (e?.error?.message) zprava += ' ' + e.error.message; } catch {}
-        return json({ chyba: zprava }, odpoved.status);
+        // 401/403 z Claude API znamená problém s API klíčem serveru, ne s přihlášením uživatele
+        return json({ chyba: zprava }, [401, 403].includes(odpoved.status) ? 502 : odpoved.status);
       }
 
-      return new Response(odpoved.body, {
-        headers: { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' },
-      });
+      const hl = { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' };
+      if (kredity !== null) hl['x-kredity'] = String(kredity);
+      return new Response(odpoved.body, { headers: hl });
     }
 
     // Společná paměť (úlohy, soubory, nastavení) v databázi D1 – sdílená mezi zařízeními

@@ -59,6 +59,11 @@
 
   let heslo = SS.get('pb_heslo', null) || LS.get('pb_heslo', null) || LS.get('pb_ai_heslo', null);
   if (typeof heslo !== 'string') heslo = null;
+  // účet s kredity (pro ostatní uživatele; správce používá heslo)
+  let token = LS.get('pb_token', null); if (typeof token !== 'string') token = null;
+  let ucet = token ? LS.get('pb_ucet', null) : null;
+  const prihlasen = () => !!heslo || (!!token && ucet?.stav === 'aktivni');
+  const authHl = () => (heslo ? { 'x-heslo': heslo } : token ? { 'x-token': token } : {});
   let ulohy = [];
   let aktivni = null;
   let prilohy = [];        // čekající přílohy (uložené i v IndexedDB, aby přežily přechod jinam)
@@ -108,6 +113,7 @@
         <button type="button" class="prepinac" id="btnPremysleni" title="Rozšířené přemýšlení – delší úvaha před odpovědí, vhodné na složitější úlohy">${IK.bulb}<span>Přemýšlení</span></button>
         ${PRAC ? `<select id="typ" class="mini" title="Druh výstupu">${Object.entries(PRESETY).map(([k, p]) => `<option value="${k}">${p.nazev}</option>`).join('')}</select>` : ''}
         <select id="model" class="mini" title="Model">${Object.entries(MODELY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+        <span class="kredity skryt" id="kredity" title="1 kredit = 1 dotaz"></span>
         <span class="rozpis" id="rozpis"></span>
         <button type="submit" class="odeslat" id="btnOdeslat" title="Odeslat (Enter)">${IK.send}</button>
       </div>
@@ -184,14 +190,42 @@
       </div>`;
     }
     document.body.insertAdjacentHTML('beforeend', `
-      <div class="clona skryt" id="clonaHeslo"><form class="okno male" id="formHeslo">
+      <div class="clona skryt" id="clonaHeslo"><div class="okno male" id="oknoPrihl">
         <div class="znak velky">${znak()}</div>
-        <p>Zadejte heslo pro přístup.</p>
-        <input type="password" id="heslo" autocomplete="current-password" placeholder="Heslo">
-        <label class="zatrz"><input type="checkbox" id="pamatovat" checked> Pamatovat na tomto zařízení</label>
-        <div class="hlaseni" id="hlaseniHeslo"></div>
-        <button class="tl hlavni-tl plne" type="submit">Přihlásit</button>
-      </form></div>
+        <form class="prihl-pohled" data-pohled="ucet" id="formUcet">
+          <p>Přihlaste se ke svému účtu.</p>
+          <input type="email" id="uEmail" autocomplete="username" placeholder="E-mail" required>
+          <input type="password" id="uHeslo" autocomplete="current-password" placeholder="Heslo" required>
+          <div class="hlaseni"></div>
+          <button class="tl hlavni-tl plne" type="submit">Přihlásit</button>
+          <p class="drobne">Nemáte účet? <button type="button" class="odkaz" data-na="registrace">Založit účet</button><br>Po schválení dostanete 5 kreditů na vyzkoušení.</p>
+          <p class="drobne"><button type="button" class="odkaz" data-na="heslo">Přihlášení správce</button></p>
+        </form>
+        <form class="prihl-pohled skryt" data-pohled="registrace" id="formRegistrace">
+          <p>Nový účet. Po schválení dostanete 5 kreditů – 1 kredit = 1 dotaz.</p>
+          <input id="rJmeno" autocomplete="name" placeholder="Jméno a příjmení" required>
+          <input type="email" id="rEmail" autocomplete="email" placeholder="E-mail" required>
+          <input type="password" id="rHeslo" autocomplete="new-password" placeholder="Heslo (aspoň 8 znaků)" minlength="8" required>
+          <textarea id="rPoznamka" rows="2" maxlength="500" placeholder="K čemu ho chcete použít? (nepovinné)"></textarea>
+          <div class="hlaseni"></div>
+          <button class="tl hlavni-tl plne" type="submit">Založit účet</button>
+          <p class="drobne"><button type="button" class="odkaz" data-na="ucet">Zpět na přihlášení</button></p>
+        </form>
+        <div class="prihl-pohled skryt" data-pohled="ceka">
+          <p><b>Účet čeká na schválení.</b></p>
+          <p>Jakmile ho správce schválí, můžete hned začít. Stránka to pozná sama, nemusíte nic obnovovat.</p>
+          <div class="premyslim"><i class="bezi-tecka"></i> Čekám na schválení…</div>
+          <p class="drobne"><button type="button" class="odkaz" id="btnCekaOdhlasit">Odhlásit</button></p>
+        </div>
+        <form class="prihl-pohled skryt" data-pohled="heslo" id="formHeslo">
+          <p>Přihlášení správce heslem.</p>
+          <input type="password" id="heslo" autocomplete="current-password" placeholder="Heslo">
+          <label class="zatrz"><input type="checkbox" id="pamatovat" checked> Pamatovat na tomto zařízení</label>
+          <div class="hlaseni" id="hlaseniHeslo"></div>
+          <button class="tl hlavni-tl plne" type="submit">Přihlásit</button>
+          <p class="drobne"><button type="button" class="odkaz" data-na="ucet">Přihlášení účtem</button></p>
+        </form>
+      </div></div>
       <div class="clona skryt" id="clonaNast"><div class="okno">
         <div class="okno-hlava"><h2>Nastavení</h2><button class="ikona" id="btnZavritNast">${IK.x}</button></div>
         <div class="mrizka">
@@ -207,6 +241,8 @@
         <p class="drobne">Dokument .docx se značkou <code>{{OBSAH}}</code> v místě textu. Fungují i <code>{{NAZEV}}</code>, <code>{{DRUH}}</code>, <code>{{LOKALITA}}</code>, <code>{{DATUM}}</code>, <code>{{ZPRACOVAL}}</code>, <code>{{FUNKCE}}</code>, <code>{{FIRMA}}</code>.</p>
         <div class="radek"><button class="tl" id="btnNahrajSablonu">Nahrát .docx</button><button class="tl" id="btnSmazSablonu">Odebrat</button><span class="drobne" id="infoSablona"></span></div>
         <input type="file" id="souborSablona" accept=".docx" hidden>
+        <div id="sekceUcet" class="skryt"><h3>Účet</h3><p class="drobne" id="infoUcet"></p></div>
+        <div id="sekceUcty" class="skryt"><h3>Účty</h3><p class="drobne" id="infoUcty"></p><div class="ucty" id="seznamUcty"></div></div>
         <h3>Chaty a záloha</h3>
         <p class="drobne" id="stavSyncDetail"></p>
         <div class="radek"><button class="tl" id="btnZaloha">Stáhnout zálohu</button><button class="tl" id="btnObnova">Obnovit ze zálohy</button><input type="file" id="souborZaloha" accept=".json" hidden></div>
@@ -262,7 +298,86 @@
 
   // ───────── přihlášení ─────────
   let poPrihlaseni = null;
-  function chciHeslo(pak) { poPrihlaseni = pak || null; $('#clonaHeslo').classList.remove('skryt'); $('#hlaseniHeslo').textContent = ''; setTimeout(() => $('#heslo').focus(), 30); }
+  function prihlPohled(n) {
+    $$('#oknoPrihl .prihl-pohled').forEach((el) => el.classList.toggle('skryt', el.dataset.pohled !== n));
+    $$('#oknoPrihl .hlaseni').forEach((el) => { el.textContent = ''; });
+    const prvni = $(`#oknoPrihl [data-pohled="${n}"] input`); if (prvni) setTimeout(() => prvni.focus(), 30);
+    if (n === 'ceka') hlidejSchvaleni(); else clearInterval(cekaniCas);
+  }
+  function chciHeslo(pak) {
+    if (pak) poPrihlaseni = pak;
+    $('#clonaHeslo').classList.remove('skryt');
+    prihlPohled(token && ucet?.stav === 'ceka' ? 'ceka' : LS.get('pb_spravce', false) ? 'heslo' : 'ucet');
+  }
+  function hotovoPrihlaseni() {
+    $('#clonaHeslo').classList.add('skryt'); clearInterval(cekaniCas);
+    vykresliKredity(); omezModely(); vykresliKonverzaci();
+    const f = poPrihlaseni; poPrihlaseni = null; if (f) f();
+  }
+  $('#oknoPrihl').addEventListener('click', (e) => { const b = e.target.closest('[data-na]'); if (b) prihlPohled(b.dataset.na); });
+
+  // ───────── účet s kredity ─────────
+  async function apiUcet(cesta, telo) {
+    const r = await fetch('/api/ucet' + cesta, { method: telo ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(token ? { 'x-token': token } : {}) }, body: telo ? JSON.stringify(telo) : undefined });
+    let d = {}; try { d = await r.json(); } catch {}
+    if (!r.ok) { const e = new Error(d.chyba || `Chyba serveru (${r.status}).`); e.status = r.status; throw e; }
+    return d;
+  }
+  function nastavUcet(t, u) {
+    token = t; ucet = u; LS.set('pb_token', t); LS.set('pb_ucet', u);
+    heslo = null; SS.del('pb_heslo'); LS.del('pb_heslo'); LS.del('pb_ai_heslo'); LS.del('pb_spravce');
+    poAktivaci(); vykresliKredity();
+  }
+  function poAktivaci() {
+    if (ucet?.stav !== 'aktivni' || LS.get('pb_ucet_nast', '') === ucet.id) return;
+    // v cizím prohlížeči nahradit výchozí údaje správce jménem z účtu a neutrální šablonou
+    if (N.jmeno === VYCHOZI.jmeno) { N.jmeno = ucet.jmeno || ''; N.funkce = ''; N.firma = ''; N.sablona = 'neutral'; }
+    if (N.model === 'claude-opus-5-5') N.model = 'claude-sonnet-5-5';
+    ulozN(); LS.set('pb_ucet_nast', ucet.id);
+  }
+  function omezModely() {
+    const jenUcet = !heslo && !!token, o = $('#model option[value="claude-opus-5-5"]');
+    if (o) { o.disabled = jenUcet; o.textContent = MODELY['claude-opus-5-5'] + (jenUcet ? ' (jen správce)' : ''); }
+    if (jenUcet && N.model === 'claude-opus-5-5') { N.model = 'claude-sonnet-5-5'; ulozN(); }
+    $('#model').value = N.model;
+  }
+  function vykresliKredity() {
+    const el = $('#kredity'); if (!el) return;
+    const vid = !heslo && !!token && ucet?.stav === 'aktivni';
+    el.classList.toggle('skryt', !vid);
+    if (!vid) return;
+    const n = Math.max(0, ucet.kredity | 0);
+    el.textContent = `${n} ${tvar(n, 'kredit', 'kredity', 'kreditů')}`;
+    el.classList.toggle('malo', n <= 1);
+  }
+  let cekaniCas = null;
+  function hlidejSchvaleni() {
+    clearInterval(cekaniCas);
+    cekaniCas = setInterval(async () => {
+      if (document.visibilityState !== 'visible' || !token) return;
+      await nactiUcet();
+      if (ucet?.stav === 'aktivni') { hotovoPrihlaseni(); toast(`Účet je schválený – máte ${ucet.kredity} ${tvar(ucet.kredity, 'kredit', 'kredity', 'kreditů')}`); }
+    }, 5000);
+  }
+  async function nactiUcet() {
+    try {
+      const d = await apiUcet('');
+      ucet = d.ucet; LS.set('pb_ucet', ucet); poAktivaci(); vykresliKredity();
+      if (ucet.stav === 'zamitnuto' || ucet.stav === 'blokovano') { odhlasit(); chciHeslo(); toast('Účet není povolený.'); }
+    } catch (e) { if (e.status === 401) { odhlasit(); chciHeslo(); } }
+  }
+  async function prihlasUcet(form, cesta, telo) {
+    const h = form.querySelector('.hlaseni'); h.textContent = 'Chvilku…';
+    try {
+      const d = await apiUcet(cesta, telo);
+      nastavUcet(d.token, d.ucet); h.textContent = ''; form.reset();
+      if (d.ucet.stav === 'aktivni') { hotovoPrihlaseni(); toast(`Přihlášeno – ${d.ucet.kredity} ${tvar(d.ucet.kredity, 'kredit', 'kredity', 'kreditů')}`); }
+      else prihlPohled('ceka');
+    } catch (err) { h.textContent = err.message; }
+  }
+  $('#formUcet').addEventListener('submit', (e) => { e.preventDefault(); prihlasUcet(e.target, '/prihlaseni', { email: $('#uEmail').value, heslo: $('#uHeslo').value }); });
+  $('#formRegistrace').addEventListener('submit', (e) => { e.preventDefault(); prihlasUcet(e.target, '/registrace', { jmeno: $('#rJmeno').value, email: $('#rEmail').value, heslo: $('#rHeslo').value, poznamka: $('#rPoznamka').value }); });
+  $('#btnCekaOdhlasit').addEventListener('click', () => { odhlasit(); prihlPohled('ucet'); });
   $('#formHeslo').addEventListener('submit', async (e) => {
     e.preventDefault();
     const h = $('#heslo').value; if (!h) return;
@@ -271,12 +386,17 @@
       const r = await fetch('/api/prihlaseni', { method: 'POST', headers: { 'x-heslo': h } });
       if (!r.ok) { let m = 'Přihlášení selhalo.'; try { m = (await r.json()).chyba || m; } catch {} throw new Error(m); }
       heslo = h; SS.set('pb_heslo', h); if ($('#pamatovat').checked) LS.set('pb_heslo', h); else LS.del('pb_heslo');
-      $('#heslo').value = ''; $('#clonaHeslo').classList.add('skryt');
+      token = null; ucet = null; LS.del('pb_token'); LS.del('pb_ucet'); LS.set('pb_spravce', true);
+      $('#heslo').value = ''; hotovoPrihlaseni();
       await syncStahnout(!LS.get('pb_sync_uplna', false));
-      const f = poPrihlaseni; poPrihlaseni = null; if (f) f();
     } catch (err) { $('#hlaseniHeslo').textContent = err.message; }
   });
-  function odhlasit() { heslo = null; SS.del('pb_heslo'); LS.del('pb_heslo'); LS.del('pb_ai_heslo'); }
+  function odhlasit() {
+    heslo = null; SS.del('pb_heslo'); LS.del('pb_heslo'); LS.del('pb_ai_heslo');
+    if (token) fetch('/api/ucet/odhlaseni', { method: 'POST', headers: { 'x-token': token } }).catch(() => {});
+    token = null; ucet = null; LS.del('pb_token'); LS.del('pb_ucet'); clearInterval(cekaniCas);
+    vykresliKredity();
+  }
 
   // ───────── synchronizace (D1 přes /api/data) ─────────
   let fronta = new Map(), syncCas = null, syncBezi = false, syncChyba = '';
@@ -519,7 +639,7 @@
   function uvodHtml() {
     if (PRAC) return `<div class="uvod"><h2>Co připravíme?</h2><p>Napište, co potřebujete. Dokument se zobrazí vpravo ve firemní šabloně (Word, PDF, Excel), e-mail jako koncept do pošty, na otázku dostanete odpověď tady v chatu.</p>
       <div class="navrhy">${['Technická zpráva na servis mostových vah', 'Napiš e-mail dodavateli, ať pošle nabídku do pátku', 'Slepý rozpočet na výměnu oken'].map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
-    return `<div class="uvod"><h2>Dobrý den${N.jmeno ? ', ' + esc(N.jmeno.split(' ')[0]) : ''}.</h2><p>Na co se chcete zeptat? Můžete přiložit PDF, Word, Excel i fotky.</p>
+    return `<div class="uvod"><h2>Dobrý den${N.jmeno && prihlasen() ? ', ' + esc(N.jmeno.split(' ')[0]) : ''}.</h2><p>Na co se chcete zeptat? Můžete přiložit PDF, Word, Excel i fotky.</p>
       <div class="navrhy">${['Shrň mi přiložený dokument', 'Pomoz mi napsat e-mail dodavateli', 'Vysvětli rozdíl mezi revizí a kontrolou'].map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
   }
   function vykresliKonverzaci(dolu) {
@@ -585,8 +705,15 @@
 
   // ───────── volání API ─────────
   async function zavolej(telo, signal, priTextu) {
-    const r = await fetch('/api/zprava', { method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-heslo': heslo }, body: JSON.stringify(telo) });
-    if (!r.ok) { let m = `Chyba serveru (${r.status}).`; try { m = (await r.json()).chyba || m; } catch {} const e = new Error(m); e.status = r.status; throw e; }
+    const r = await fetch('/api/zprava', { method: 'POST', signal, headers: { 'content-type': 'application/json', ...authHl() }, body: JSON.stringify(telo) });
+    if (!r.ok) {
+      let m = `Chyba serveru (${r.status}).`; try { m = (await r.json()).chyba || m; } catch {}
+      if (r.status === 402 && ucet) { ucet.kredity = 0; LS.set('pb_ucet', ucet); vykresliKredity(); }
+      if (r.status === 403 && token) nactiUcet();
+      const e = new Error(m); e.status = r.status; throw e;
+    }
+    const kr = r.headers.get('x-kredity');
+    if (kr != null && ucet) { ucet.kredity = +kr; LS.set('pb_ucet', ucet); vykresliKredity(); }
     const ctec = r.body.getReader(), dec = new TextDecoder();
     let buf = '', text = '', stop = null; const usage = { vstup: 0, vystup: 0 };
     const st = { premysleni: '', hledani: [], zdroje: [] }; const json = {}; // json: rozepsané vstupy nástrojů podle indexu bloku
@@ -618,7 +745,8 @@
 
   function systemovyPokyn(typ) {
     const kdo = N.jmeno ? `Uživatel: ${N.jmeno}${N.funkce ? ', ' + N.funkce : ''}${N.firma ? ', ' + N.firma : ''}.` : '';
-    const zaklad = [`Jsi pushbutton, pracovní AI asistent. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej; co v podkladech chybí, označ [doplnit].',
+    const zaklad = [`Jsi pushbutton, pracovní AI asistent. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej.',
+      'Když neznáš jméno konkrétní osoby (kolegy, adresáta, dodavatele, vedoucího), nevymýšlej ho a nevkládej místo něj zástupnou značku – piš obecně bez jména (např. „kolega z provozu“, „odpovědný pracovník“, „vedení střediska“, oslovení „Dobrý den,“). Text tak bude rovnou použitelný a uživatel si ho případně upraví. Značku [doplnit] použij jen u věcných údajů, bez kterých výstup nedává smysl (částky, data, čísla smluv, rozměry).',
       N.web ? 'Máš k dispozici hledání na webu. Použij ho, když otázka vyžaduje aktuální nebo ověřitelné údaje (ceny, předpisy, kontakty, novinky); české zdroje upřednostni. Fakta z webu opírej o citace.' : '',
       N.pokyny ? `Osobní pokyny uživatele (dodržuj je, pokud neodporují zadání):\n${N.pokyny}` : ''];
     if (!PRAC) return [...zaklad, 'Formátuj Markdownem: krátké odstavce, nadpisy ##, odrážky, tučné zvýraznění a tabulky. Nepiš HTML. Programový kód jen když o něj uživatel výslovně žádá.'].filter(Boolean).join('\n\n');
@@ -673,7 +801,7 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     const text = $('#dotaz').value.trim();
     if (!text && !prilohy.length) { $('#dotaz').focus(); return; }
     if (prilohy.some((p) => p.prace)) return toast('Počkejte, soubory se ještě zpracovávají');
-    if (!heslo) return chciHeslo(odeslat);
+    if (!prihlasen()) return chciHeslo(odeslat);
     if (!aktivni) {
       const k = LS.get(KONCEPT, {}); delete k.nova; LS.set(KONCEPT, k);
       aktivni = { id: noveId(), nazev: (text || prilohy[0]?.nazev || 'Nový chat').replace(/\s+/g, ' ').slice(0, 60), vytvoreno: Date.now(), upraveno: Date.now(), zpravy: [] };
@@ -717,6 +845,7 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
       if (odp.premysleniOd && !odp.premysleniDo) odp.premysleniDo = Date.now();
     } catch (e) {
       if (e.status === 401) { odhlasit(); }
+      if (e.status === 402) toast('Došly vám kredity');
       odp.chyba = e.name === 'AbortError' ? (odp.text ? 'Zastaveno.' : 'Zastaveno před odpovědí.') : e.message;
     }
     odp.bezi = false; bezi = null; u.upraveno = Date.now();
@@ -725,12 +854,12 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     vykresliSeznam();
     if (aktivni === u) { vykresliKonverzaci(); if (PRAC && odp.text && !odp.chyba && jeVystup(odp)) oznacNovyVystup(); }
     nastavOdesilani();
-    if (!heslo) chciHeslo();
+    if (!prihlasen()) chciHeslo();
     if (odp.text && !u.nazevRucne && !u.pojmenovano) pojmenuj(u);
   }
   async function znovu(u) {
     if (bezi) return;
-    if (!heslo) return chciHeslo(() => znovu(u));
+    if (!prihlasen()) return chciHeslo(() => znovu(u));
     const posl = u.zpravy[u.zpravy.length - 1];
     // Hotová odpověď se nezahodí – nová vznikne jako další verze (přepínač ‹ 2 / 2 ›)
     if (posl && posl.role === 'assistant' && posl.text && u.zpravy.length >= 2) return generuj(u, u.zpravy.length - 1);
@@ -766,7 +895,7 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
   let upravujiZpravu = -1;
   async function odeslatUpravu(u, i, text) {
     if (bezi) return;
-    if (!heslo) return chciHeslo(() => odeslatUpravu(u, i, text));
+    if (!prihlasen()) return chciHeslo(() => odeslatUpravu(u, i, text));
     const puv = u.zpravy[i];
     upravujiZpravu = -1;
     if (!text.trim() && !puv.prilohy?.length) return vykresliKonverzaci();
@@ -777,7 +906,7 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     u.pojmenovano = true;
     const prvni = u.zpravy.find((z) => z.role === 'user'), odp = u.zpravy.find((z) => z.role === 'assistant' && z.text);
     try {
-      const v = await zavolej({ model: 'claude-haiku-5-5', max_tokens: 40, system: 'Vymysli krátký český název chatu (2–6 slov) podle zadání. Odpověz jen názvem, bez uvozovek a tečky.', messages: [{ role: 'user', content: `Zadání: ${(prvni?.text || prvni?.prilohy?.map((p) => p.nazev).join(', ') || '').slice(0, 1500)}\n\nZačátek odpovědi: ${(odp ? rozeber(odp).telo : '').slice(0, 600)}` }] });
+      const v = await zavolej({ ucel: 'nazev', model: 'claude-haiku-5-5', max_tokens: 40, system: 'Vymysli krátký český název chatu (2–6 slov) podle zadání. Odpověz jen názvem, bez uvozovek a tečky.', messages: [{ role: 'user', content: `Zadání: ${(prvni?.text || prvni?.prilohy?.map((p) => p.nazev).join(', ') || '').slice(0, 1500)}\n\nZačátek odpovědi: ${(odp ? rozeber(odp).telo : '').slice(0, 600)}` }] });
       const n = v.text.trim().replace(/^["„]|["“.]$/g, '').slice(0, 70);
       if (n && !u.nazevRucne) { u.nazev = n; await ulozUlohu(u); vykresliSeznam(); if (aktivni === u) vykresliTitul(); }
     } catch { /* název je jen bonus */ }
@@ -1126,7 +1255,12 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     $('#nPokyny').value = N.pokyny || '';
     $('#nJmeno').value = N.jmeno; $('#nFunkce').value = N.funkce; $('#nFirma').value = N.firma; $('#nLokalita').value = N.lokalita;
     $('#infoSablona').textContent = vlastniSablona ? vlastniSablona.nazev : 'nenahraná';
-    $('#btnOdhlasit').textContent = heslo ? 'Odhlásit' : 'Přihlásit';
+    $('#btnOdhlasit').textContent = heslo || token ? 'Odhlásit' : 'Přihlásit';
+    const jeUcet = !heslo && !!token && ucet;
+    $('#sekceUcet').classList.toggle('skryt', !jeUcet);
+    if (jeUcet) { $('#infoUcet').textContent = `${ucet.jmeno} · ${ucet.email} · ${ucet.kredity} ${tvar(ucet.kredity, 'kredit', 'kredity', 'kreditů')} (1 kredit = 1 dotaz). Chaty zůstávají jen v tomto prohlížeči.`; nactiUcet().then(() => { if (ucet) $('#infoUcet').textContent = `${ucet.jmeno} · ${ucet.email} · ${ucet.kredity} ${tvar(ucet.kredity, 'kredit', 'kredity', 'kreditů')} (1 kredit = 1 dotaz). Chaty zůstávají jen v tomto prohlížeči.`; }); }
+    $('#sekceUcty').classList.toggle('skryt', !heslo);
+    if (heslo) nactiUcty();
     vykresliStavSync();
     $('#clonaNast').classList.remove('skryt');
   }
@@ -1137,7 +1271,39 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     N.jmeno = $('#nJmeno').value.trim(); N.funkce = $('#nFunkce').value.trim(); N.firma = $('#nFirma').value.trim(); N.lokalita = $('#nLokalita').value.trim(); N.pokyny = $('#nPokyny').value.trim().slice(0, 4000);
     ulozN(); $('#clonaNast').classList.add('skryt'); toast('Nastavení uloženo'); vykresliKonverzaci();
   });
-  $('#btnOdhlasit').addEventListener('click', () => { $('#clonaNast').classList.add('skryt'); if (heslo) { odhlasit(); toast('Odhlášeno'); } chciHeslo(); });
+  $('#btnOdhlasit').addEventListener('click', () => { $('#clonaNast').classList.add('skryt'); if (heslo || token) { odhlasit(); omezModely(); toast('Odhlášeno'); } chciHeslo(); });
+
+  // ───────── správa účtů (jen správce) ─────────
+  const STAV_UCTU = { ceka: 'čeká na schválení', aktivni: 'aktivní', zamitnuto: 'zamítnutý', blokovano: 'zablokovaný' };
+  async function nactiUcty() {
+    const el = $('#seznamUcty'); el.innerHTML = '<p class="drobne">Načítám…</p>';
+    try {
+      const r = await fetch('/api/admin/ucty', { headers: { 'x-heslo': heslo } });
+      const d = await r.json(); if (!r.ok) throw new Error(d.chyba || `chyba ${r.status}`);
+      const ceka = d.ucty.filter((u) => u.stav === 'ceka').length;
+      $('#infoUcty').textContent = (d.ucty.length ? `${d.ucty.length} ${tvar(d.ucty.length, 'účet', 'účty', 'účtů')}${ceka ? `, ${ceka} čeká na schválení` : ''}. ` : 'Zatím nikdo nemá účet. ')
+        + (d.posta ? 'O nových účtech vám přijde e-mail.' : 'E-mailová upozornění nejsou zapnutá (chybí Cloudflare Email Routing).');
+      el.innerHTML = d.ucty.map((u) => `<div class="ucet-radek ${u.stav}">
+        <div class="ucet-info"><b>${esc(u.jmeno)}</b> <span class="drobne">${esc(u.email)}</span>
+          <div class="drobne">${STAV_UCTU[u.stav] || esc(u.stav)} · ${u.kredity} ${tvar(u.kredity, 'kredit', 'kredity', 'kreditů')} · použito ${u.pouzito}${u.poznamka ? ' · ' + esc(u.poznamka) : ''}</div></div>
+        <div class="ucet-akce">${u.stav === 'ceka' ? `<button class="tl hlavni-tl" data-ua="schvalit" data-id="${u.id}">Schválit</button><button class="tl" data-ua="zamitnout" data-id="${u.id}">Zamítnout</button>`
+          : u.stav === 'aktivni' ? `<button class="tl" data-ua="kredity" data-pocet="5" data-id="${u.id}">+5</button><button class="tl" data-ua="kredity" data-pocet="20" data-id="${u.id}">+20</button><button class="tl" data-ua="kredity" data-pocet="?" data-id="${u.id}">Jiný počet</button><button class="tl" data-ua="blokovat" data-id="${u.id}">Blokovat</button>`
+          : `<button class="tl" data-ua="schvalit" data-id="${u.id}">Povolit</button><button class="tl" data-ua="smazat" data-id="${u.id}">Smazat</button>`}</div></div>`).join('');
+    } catch (e) { el.innerHTML = `<p class="drobne">Účty se nepodařilo načíst: ${esc(e.message)}</p>`; }
+  }
+  $('#seznamUcty').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-ua]'); if (!b) return;
+    let pocet = b.dataset.pocet;
+    if (pocet === '?') { const x = prompt('Kolik kreditů přidat? (záporné číslo ubere)', '10'); if (x == null) return; pocet = parseInt(x, 10); if (!pocet) return; }
+    if (b.dataset.ua === 'smazat' && !confirm('Smazat účet natrvalo?')) return;
+    b.disabled = true;
+    try {
+      const r = await fetch('/api/admin/ucty', { method: 'POST', headers: { 'content-type': 'application/json', 'x-heslo': heslo }, body: JSON.stringify({ id: b.dataset.id, akce: b.dataset.ua, pocet: +pocet || 0 }) });
+      if (!r.ok) { let m = `chyba ${r.status}`; try { m = (await r.json()).chyba || m; } catch {} throw new Error(m); }
+      toast({ schvalit: 'Účet schválen', zamitnout: 'Účet zamítnut', blokovat: 'Účet zablokován', kredity: 'Kredity upraveny', smazat: 'Účet smazán' }[b.dataset.ua] || 'Hotovo');
+    } catch (err) { toast('Nepodařilo se: ' + err.message); }
+    nactiUcty();
+  });
   $('#btnNahrajSablonu').addEventListener('click', () => $('#souborSablona').click());
   $('#souborSablona').addEventListener('change', async (e) => {
     const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -1198,7 +1364,9 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     else { vykresliSeznam(); vykresliKonverzaci(); nactiKoncept(); }
     pripraveno = true;
     vykresliKarty();
+    omezModely(); vykresliKredity();
     if (heslo) syncStahnout(!LS.get('pb_sync_uplna', false));
+    else if (token) { await nactiUcet(); if (ucet?.stav === 'ceka') chciHeslo(); }
     else chciHeslo();
     if (!matchMedia('(pointer:coarse)').matches) dotaz.focus();
   })();

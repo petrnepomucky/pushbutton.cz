@@ -11,6 +11,30 @@ Vlevo chat (stejné chaty jako na pushbutton.cz, načtené z prohlížeče a syn
 
 Kód je společný s pushbutton.cz – viz `web/NAVOD.md`.
 
+## Účty s kredity (pro ostatní uživatele)
+
+Kdokoli si v přihlašovacím okně může **založit účet** (jméno, e-mail, heslo, nepovinně k čemu ho chce). Účet pak čeká na schválení:
+
+- Správci přijde **e-mail** na `skriptuje-05potreba@icloud.com` s tlačítkem „Otevřít a schválit“. Odkaz otevře stránku s údaji a tlačítky **Schválit / Zamítnout**. Samotné otevření odkazu nic nezmění, takže náhled v poště účet omylem neschválí.
+- Stejné žádosti jsou i v aplikaci: **Nastavení → Účty** (vidí jen správce přihlášený heslem). Tam jde také **dobíjet kredity** (+5, +20, jiný počet), blokovat a mazat účty.
+- Po schválení má účet **5 kreditů**. 1 kredit = 1 dotaz, pojmenování chatu kredit nestojí a chyba Claude API se vrací.
+- Uživatel s účtem nemá model Přesný (Opus), odpověď má nejvýš 16 000 tokenů a hledání na webu nejvýš 3 dotazy. Jeho chaty zůstávají jen v jeho prohlížeči. Do synchronizovaných chatů správce (`/api/data`) přístup nemá.
+- V cizím prohlížeči se místo výchozích údajů správce použije jméno z účtu a neutrální šablona.
+- Tabulky `ucty` a `relace` si worker v D1 vytvoří sám při prvním použití.
+
+### Jednorázové nastavení e-mailu (Cloudflare Email Routing)
+
+E-maily na ověřenou adresu jsou zdarma i na bezplatném tarifu.
+
+1. Cloudflare → **Compute → Email Service → Email Routing** → u domény `pushbutton.cz` zapnout Email Routing (přidá DNS záznamy MX/SPF).
+2. **Destination addresses** → přidat `skriptuje-05potreba@icloud.com` a v iCloud poště potvrdit ověřovací e-mail.
+3. Hotovo – binding `POSTA` je v `wrangler.jsonc`. Odesílá se z `ucty@pushbutton.cz`, ta adresa nemusí existovat jako schránka.
+
+Kdyby iCloud zprávy házel do nevyžádané pošty, označte první z nich jako „Není nevyžádaná“.
+Adresu správce a odesílatele lze změnit ve `wrangler.jsonc` (`vars` a `send_email`).
+
+Nákup kreditů (platba kartou / QR) zatím není – kredity dobíjí správce ručně.
+
 ---
 
 Původní návod k nasazení:

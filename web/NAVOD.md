@@ -9,6 +9,8 @@
 - **Rozšířené přemýšlení** (přepínač „Přemýšlení“): delší úvaha před odpovědí, shrnutí úvahy v rozbalovacím bloku „Přemýšlení X s“.
 - **Verze odpovědí:** „Znovu“ i úprava vlastní zprávy (tužka u bubliny) vytvoří novou verzi; mezi verzemi se přepíná šipkami ‹ 1 / 2 ›.
 - **Osobní pokyny** v Nastavení platí pro všechny chaty. Chaty lze označit hvězdičkou (skupina Oblíbené). Bloky kódu mají tlačítko Kopírovat.
+- **Účty s kredity:** kdo nemá heslo, založí si v přihlašovacím okně účet. Po schválení správcem (e-mail nebo Nastavení → Účty) má 5 kreditů, 1 kredit = 1 dotaz. Zbývající kredity jsou vidět u pole zprávy. Podrobnosti v `ai/NAVOD.md`.
+- **Odpovědi bez vymyšlených jmen:** když AI nezná jméno kolegy nebo adresáta, píše obecně („kolega z provozu“, „Dobrý den,“) místo zástupných značek.
 - **Zkratky:** Ctrl/⌘+Shift+O nový chat, Ctrl/⌘+K hledat v chatech.
 - **Export:** u odpovědi „Do výstupů“ otevře chat na ai.pushbutton.cz, kde je dokument ve firemní šabloně ke stažení (Word, PDF, Excel).
 
