@@ -16,5 +16,14 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "pushbutton", "database_id": "59026808-76a3-4cac-8291-bc0993630c9c" }
   ],
+  // Upozornění na nové účty (Cloudflare Email Routing – adresa musí být ověřená v Email Routing → Destination addresses)
+  "send_email": [
+    { "name": "POSTA", "destination_address": "skriptuje-05potreba@icloud.com" }
+  ],
+  "vars": {
+    "ADMIN_EMAIL": "skriptuje-05potreba@icloud.com",
+    "ODESILATEL": "ucty@posta.pushbutton.cz",
+    "ZAKLAD_URL": "https://ai.pushbutton.cz"
+  },
   "observability": { "enabled": true }
 }

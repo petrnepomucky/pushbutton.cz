@@ -1,4 +1,5 @@
-// Vyhledávací stránka pushbutton.cz — statická stránka + předávání /api/* do workeru AI pracoviště
+// Promo stránka pushbutton.cz — statická stránka s odkazy na aplikace.
+// Aplikace samotné běží na vlastních subdoménách (ai.pushbutton.cz).
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -6,9 +7,9 @@ export default {
       url.hostname = url.hostname.slice(4);
       return Response.redirect(url.toString(), 301);
     }
-    if (url.pathname.startsWith('/api/')) {
-      if (!env.AI) return new Response(JSON.stringify({ chyba: 'Chybí propojení s workerem ai-pushbutton-cz.' }), { status: 500, headers: { 'content-type': 'application/json; charset=utf-8' } });
-      return env.AI.fetch(new Request('https://ai.pushbutton.cz' + url.pathname + url.search, req));
+    // staré adresy API a aplikace přesměrovat na ai.pushbutton.cz
+    if (url.pathname.startsWith('/api/') || /^\/(app\.js|app\.css|sablona\.js|dokumenty\.js)$/.test(url.pathname)) {
+      return Response.redirect('https://ai.pushbutton.cz' + url.pathname + url.search, 308);
     }
     return env.ASSETS.fetch(req);
   },

@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
 
-      # Nejdřív AI pracoviště – web na něj odkazuje přes service binding
+      # Aplikace pushbutton AI (ai.pushbutton.cz)
       - name: Nasadit ai.pushbutton.cz
         if: env.CLOUDFLARE_API_TOKEN != ''
         working-directory: ai
