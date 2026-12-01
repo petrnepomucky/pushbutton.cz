@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>pushbutton</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#ffffff">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='%23f2c12e' stroke='%23202124' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23c99510'/%3E%3C/svg%3E">
+<style>
+:root{--akcent:#f2c12e; --akcent2:#c99510; --text:#1f1f1f; --sedy:#5f6368; --svetly:#80868b; --linka:#e3e3e3; --pozadi2:#f7f7f5; --bok:#f6f6f3; --odkaz:#1a5fd0; --cervena:#c5221f}
+*{box-sizing:border-box}
+html,body{margin:0; height:100%; background:#fff; color:var(--text); font-family:Arial, "Helvetica Neue", Helvetica, sans-serif; font-size:15px}
+a{color:var(--odkaz)}
+button,input,select,textarea{font:inherit; color:inherit}
+.skryt{display:none!important}
+body{display:flex; flex-direction:column; height:100dvh; overflow:hidden}
+
+.lista{height:40px; flex:none; display:flex; align-items:center; gap:4px; padding:0 10px; font-size:13px; border-bottom:1px solid #f0f0f0}
+.lista nav{display:flex; gap:2px; overflow-x:auto; scrollbar-width:none; min-width:0}
+.lista nav::-webkit-scrollbar{display:none}
+.lista nav a{color:var(--text); padding:5px 10px; border-radius:14px; white-space:nowrap; text-decoration:none}
+.lista nav a:hover{background:#f1f3f4}
+.lista nav a.aktivni{font-weight:bold; box-shadow:inset 0 -3px 0 var(--akcent); border-radius:0}
+.lista .vpravo{margin-left:auto; display:flex; align-items:center; gap:4px; flex:none}
+.ikona-tl{width:34px; height:34px; border-radius:50%; border:0; background:none; cursor:pointer; display:grid; place-items:center; color:var(--sedy); flex:none}
+.ikona-tl:hover{background:#f1f3f4}
+.ikona-tl svg{width:20px; height:20px}
+.avatar{width:30px; height:30px; border-radius:50%; border:0; cursor:pointer; background:var(--akcent); color:#202124; font-weight:bold; display:grid; place-items:center; font-size:13px}
+.avatar.ne{background:none; border:1px solid var(--linka); width:auto; border-radius:16px; padding:0 12px; height:30px; color:var(--odkaz); font-weight:bold}
+
+.app{flex:1; display:flex; min-height:0}
+.bok{width:272px; flex:none; background:var(--bok); border-right:1px solid #ececec; display:flex; flex-direction:column; min-height:0}
+.bok .hore{padding:12px 12px 8px; display:flex; flex-direction:column; gap:8px}
+.tl-nova{display:flex; align-items:center; gap:8px; justify-content:center; border:1px solid var(--linka); background:#fff; border-radius:10px; padding:9px 12px; cursor:pointer; font-weight:bold}
+.tl-nova:hover{border-color:var(--akcent); box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.tl-nova i{width:18px; height:18px; border-radius:50%; background:var(--akcent); border:2px solid #3c4043; display:inline-block; font-style:normal}
+.hledat-ulohy{border:1px solid var(--linka); background:#fff; border-radius:8px; padding:7px 10px; font-size:13px; width:100%}
+.seznam{flex:1; overflow-y:auto; padding:0 6px 10px}
+.seznam h6{margin:14px 8px 4px; font-size:11px; color:var(--svetly); font-weight:bold; text-transform:uppercase; letter-spacing:.06em}
+.seznam .prazdny{color:var(--svetly); font-size:13px; padding:12px 10px}
+.uloha{display:flex; align-items:center; gap:6px; padding:7px 8px; border-radius:8px; cursor:pointer; font-size:13.5px}
+.uloha:hover{background:#ebebe6}
+.uloha.zap{background:#fdf3d0}
+.uloha span{flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.uloha .pamet{width:6px; height:6px; border-radius:50%; background:var(--akcent2); flex:none}
+.uloha .menu{opacity:0; border:0; background:none; cursor:pointer; color:var(--sedy); padding:0 4px; font-size:16px; line-height:1}
+.uloha:hover .menu,.uloha.zap .menu{opacity:1}
+@media (hover:none){.uloha .menu{opacity:1}}
+.bok .dole{border-top:1px solid #ececec; padding:10px 12px; font-size:12px; color:var(--svetly); display:flex; align-items:center; gap:6px}
+.bok .dole button{border:0; background:none; color:var(--odkaz); cursor:pointer; padding:0; font-size:12px; margin-left:auto}
+@media (max-width:860px){
+  .bok{position:fixed; top:40px; bottom:0; left:0; z-index:15; transform:translateX(-100%); transition:transform .2s; box-shadow:2px 0 12px rgba(0,0,0,.15)}
+  body.bok-otevren .bok{transform:none}
+  body.bok-otevren .zastin{display:block}
+}
+.zastin{display:none; position:fixed; inset:40px 0 0 0; background:rgba(0,0,0,.25); z-index:14}
+#btnBok{display:none}
+@media (max-width:860px){#btnBok{display:grid}}
+
+.hlavni{flex:1; display:flex; flex-direction:column; min-width:0; position:relative}
+.konverzace{flex:1; overflow-y:auto}
+.sloupec{max-width:780px; margin:0 auto; padding:24px 20px 10px}
+.uvod{min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:20px 20px 8vh; text-align:center}
+.logo{display:flex; align-items:center; justify-content:center; user-select:none}
+.logo .slovo{font-size:64px; font-weight:bold; letter-spacing:-3px; color:#3c4043; line-height:1}
+.logo .tlak{display:inline-block; width:.66em; height:.66em; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffe680, var(--akcent) 45%, var(--akcent2)); border:.075em solid #3c4043; margin:0 .02em; transform:translateY(.06em); box-shadow:0 .05em 0 #3c4043}
+.logo img{max-height:100px; max-width:min(400px,80vw)}
+@media (max-width:560px){.logo .slovo{font-size:46px; letter-spacing:-2px}}
+.uvod .podtitul{color:var(--svetly); margin:10px 0 18px}
+.navrhy{display:flex; flex-wrap:wrap; gap:8px; justify-content:center; max-width:660px}
+.navrhy button{border:1px solid var(--linka); background:#fff; border-radius:18px; padding:8px 14px; cursor:pointer; font-size:13.5px; color:#3c4043}
+.navrhy button:hover{background:#f7f7f5; border-color:#d0d0d0}
+.uvod .pamet-info{color:var(--svetly); font-size:13px; margin-top:18px}
+
+.zprava{margin:0 0 24px}
+.zprava.ja{display:flex; flex-direction:column; align-items:flex-end}
+.zprava.ja .bublina{background:#f2f2ef; border-radius:18px 18px 4px 18px; padding:10px 15px; max-width:82%; white-space:pre-wrap; line-height:1.5; word-wrap:break-word}
+.zprava.ja .prilohy{display:flex; flex-wrap:wrap; gap:4px; justify-content:flex-end; margin-bottom:6px}
+.zprava .priloha{font-size:12px; background:#fff; border:1px solid var(--linka); border-radius:8px; padding:3px 8px}
+.zprava.ai .hlava{display:flex; align-items:center; gap:8px; margin-bottom:6px; font-size:13px; color:var(--svetly)}
+.zprava.ai .hlava .ikona{width:20px; height:20px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #ffe680, var(--akcent) 45%, var(--akcent2)); border:2px solid #3c4043; flex:none}
+.zprava.ai .hlava b{color:var(--text)}
+.text{line-height:1.62; word-wrap:break-word}
+.text h2,.text h3,.text h4,.text h5{margin:18px 0 6px; line-height:1.3}
+.text h2{font-size:20px}.text h3{font-size:17px}.text h4,.text h5{font-size:15px}
+.text > :first-child{margin-top:0}
+.text p{margin:0 0 10px}
+.text ul,.text ol{margin:2px 0 10px; padding-left:24px}
+.text li{margin:3px 0}
+.text table{border-collapse:collapse; font-size:14px; margin:4px 0 6px}
+.text th,.text td{border:1px solid #dcdcdc; padding:6px 10px; text-align:left; vertical-align:top}
+.text th{background:#f5f5f2}
+.text .vpravo{text-align:right}
+.text .tab-obal{overflow-x:auto}
+.text code{background:#f1f1ee; padding:1px 4px; border-radius:4px; font-size:.9em}
+.text pre{background:#f7f7f5; border:1px solid #ececec; border-radius:8px; padding:10px 12px; overflow:auto; font-size:13px; line-height:1.5}
+.text pre.csv{font-family:Consolas, "Courier New", monospace; white-space:pre}
+.text blockquote{margin:0 0 10px; padding-left:12px; border-left:3px solid var(--akcent); color:#555}
+.tab-nastroje{display:flex; gap:6px; margin:4px 0 14px; flex-wrap:wrap}
+.tab-nastroje button,.akce button{border:1px solid var(--linka); background:#fff; border-radius:14px; padding:4px 10px; cursor:pointer; font-size:12px; color:#3c4043}
+.tab-nastroje button:hover,.akce button:hover{background:#f5f5f2}
+.akce{display:flex; gap:6px; margin-top:4px; flex-wrap:wrap; align-items:center}
+.akce .meta{font-size:12px; color:var(--svetly); margin-left:auto}
+.z-pameti{display:flex; flex-wrap:wrap; gap:6px; align-items:center; font-size:12px; color:var(--sedy); margin-bottom:8px}
+.z-pameti button{border:1px solid #f0dc94; background:#fffbea; border-radius:12px; padding:3px 9px; cursor:pointer; font-size:12px; color:#5b4304; max-width:260px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.kurzor::after{content:""; display:inline-block; width:8px; height:16px; background:var(--akcent2); vertical-align:-2px; margin-left:2px; animation:blik .9s steps(1) infinite}
+@keyframes blik{50%{opacity:0}}
+.chyba{color:var(--cervena); background:#fce8e6; border-radius:8px; padding:10px 12px; font-size:14px; margin-top:6px}
+.premysli{color:var(--svetly); font-size:14px}
+
+.vstup-obal{flex:none; padding:6px 14px calc(10px + env(safe-area-inset-bottom))}
+.vstup{max-width:780px; margin:0 auto; border:1px solid #dcdcdc; border-radius:22px; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.06); padding:8px 8px 6px 14px}
+.vstup:focus-within{border-color:#cfcfcf; box-shadow:0 2px 14px rgba(0,0,0,.1)}
+.vstup textarea{width:100%; border:0; outline:0; resize:none; font-size:16px; line-height:23px; max-height:220px; min-height:28px; padding:4px 0; background:none; display:block}
+.vstup .radek{display:flex; align-items:center; gap:4px}
+.vstup select{border:1px solid transparent; background:none; border-radius:12px; padding:4px 6px; font-size:13px; color:var(--sedy); cursor:pointer}
+.vstup select:hover{background:#f5f5f2}
+.vstup .revize{display:flex; align-items:center; gap:4px; font-size:12.5px; color:#5b4304; background:#fff6d6; border:1px solid #f0dc94; border-radius:12px; padding:3px 8px; white-space:nowrap; cursor:pointer}
+.revize-box{border:1px solid #f0dc94; background:#fffbea; border-radius:10px; padding:10px 12px; margin:6px 0 10px; font-size:14px}
+.revize-box ol{margin:6px 0 0; padding-left:20px; font-size:13px; color:#3c4043}
+.revize-box li{margin:3px 0}
+.revize-box del{color:#c5221f}
+.revize-box ins{color:#188038; text-decoration:none; font-weight:bold}
+.revize-box .kom{color:#5b4304; font-style:italic}
+.akce button.hl{background:#fff6d6; border-color:#f0dc94; color:#5b4304; font-weight:bold}
+.sync{font-size:11px}
+.vstup .info{font-size:12px; color:var(--svetly); margin-left:4px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+.tl-odeslat{margin-left:auto; width:38px; height:38px; border-radius:50%; border:2px solid #3c4043; cursor:pointer; flex:none; background:radial-gradient(circle at 35% 30%, #ffe680, var(--akcent) 45%, var(--akcent2)); box-shadow:0 2px 0 #3c4043; display:grid; place-items:center; transition:transform .06s}
+.tl-odeslat:active{transform:translateY(2px); box-shadow:0 0 0 #3c4043}
+.tl-odeslat svg{width:18px; height:18px; color:#202124}
+.tl-odeslat.stop{background:#3c4043}
+.tl-odeslat.stop svg{color:#fff}
+.karty{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:6px}
+.karty:empty{display:none}
+.karta{display:flex; align-items:center; gap:6px; border:1px solid var(--linka); border-radius:10px; padding:4px 6px 4px 4px; font-size:12.5px; max-width:240px; background:#fafaf8}
+.karta .ik{width:28px; height:28px; border-radius:6px; background:#ececec; display:grid; place-items:center; font-size:9px; font-weight:bold; color:var(--sedy); overflow:hidden; flex:none}
+.karta .ik img{width:100%; height:100%; object-fit:cover}
+.karta span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.karta button{border:0; background:none; cursor:pointer; color:var(--sedy); font-size:16px; padding:0 2px}
+.karta.prace{opacity:.55}
+.pod-vstupem{max-width:780px; margin:6px auto 0; text-align:center; font-size:11.5px; color:var(--svetly)}
+.pretahni{position:absolute; inset:0; background:rgba(242,193,46,.12); border:3px dashed var(--akcent2); display:grid; place-items:center; font-size:20px; font-weight:bold; color:#5b4304; z-index:12; pointer-events:none}
+
+.clona{position:fixed; inset:0; background:rgba(32,33,36,.45); z-index:30; display:grid; place-items:center; padding:16px}
+.okno{background:#fff; border-radius:12px; box-shadow:0 4px 24px rgba(0,0,0,.25); width:min(880px,100%); height:min(660px, 92vh); display:grid; grid-template-columns:210px 1fr; overflow:hidden}
+.okno.male{width:min(400px,100%); height:auto; display:block; padding:26px 26px 20px; text-align:center}
+@media (max-width:700px){.okno{grid-template-columns:1fr; grid-template-rows:auto 1fr; height:92vh}}
+.okno aside{background:var(--pozadi2); padding:18px 8px; border-right:1px solid #ebebeb}
+.okno aside h2{font-size:18px; font-weight:normal; margin:4px 12px 14px}
+.okno aside button{display:flex; width:100%; align-items:center; gap:10px; border:0; background:none; text-align:left; padding:10px 14px; border-radius:0 20px 20px 0; cursor:pointer; color:#3c4043}
+.okno aside button.zap{background:#fdf3d0; color:#202124; font-weight:bold}
+@media (max-width:700px){.okno aside{display:flex; overflow-x:auto; padding:8px; border-right:0; border-bottom:1px solid #ebebeb} .okno aside h2{display:none} .okno aside button{border-radius:16px; white-space:nowrap; width:auto}}
+.okno .telo{display:flex; flex-direction:column; min-height:0}
+.okno .sekce{flex:1; overflow:auto; padding:22px 26px}
+.okno .sekce h3{font-size:20px; font-weight:normal; margin:0 0 4px}
+.okno .sekce > p.popis{color:var(--sedy); margin:0 0 14px; line-height:1.45}
+.okno .spodek{border-top:1px solid #ebebeb; padding:12px 20px; display:flex; justify-content:flex-end; gap:10px}
+.pol{padding:13px 0; border-bottom:1px solid #f1f3f4}
+.pol > label,.pol > .lab{display:block; font-weight:bold; margin-bottom:5px}
+.pol small{display:block; color:var(--svetly); margin-top:4px; line-height:1.4; font-size:12.5px}
+.pol input[type=text],.pol input[type=password],.pol select,.pol textarea{width:100%; border:1px solid var(--linka); border-radius:6px; padding:9px 11px; background:#fff}
+.pol textarea{min-height:100px; resize:vertical; line-height:1.45}
+.pol input:focus,.pol select:focus,.pol textarea:focus{outline:2px solid #f5d466; border-color:var(--akcent)}
+.dva{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+@media (max-width:560px){.dva{grid-template-columns:1fr}}
+.volby{display:flex; gap:8px; flex-wrap:wrap}
+.volby label{display:flex; align-items:center; gap:6px; border:1px solid var(--linka); border-radius:18px; padding:7px 13px; cursor:pointer; font-weight:normal}
+.volby input{accent-color:var(--akcent2)}
+.volby label:has(input:checked){background:#fdf3d0; border-color:var(--akcent)}
+.prepinac{display:flex; align-items:center; justify-content:space-between; gap:16px; font-weight:normal!important}
+.prepinac input{appearance:none; width:40px; height:22px; border-radius:11px; background:#bdc1c6; position:relative; cursor:pointer; flex:none; transition:background .15s}
+.prepinac input::after{content:""; position:absolute; width:18px; height:18px; top:2px; left:2px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.3); transition:left .15s}
+.prepinac input:checked{background:var(--akcent2)}
+.prepinac input:checked::after{left:20px}
+.predvolby{display:flex; gap:8px; flex-wrap:wrap}
+.tl-male,.predvolby button{border:1px solid var(--linka); background:#fff; border-radius:16px; padding:6px 12px; cursor:pointer; font-size:13px; color:#3c4043}
+.tl-male:hover,.predvolby button:hover{background:#f5f5f2}
+.tl{border:1px solid #f1f1f1; background:#f5f5f2; border-radius:8px; padding:0 16px; height:36px; cursor:pointer; color:#3c4043}
+.tl:hover{border-color:var(--linka)}
+.tl.hlavni{background:var(--akcent); border-color:var(--akcent); color:#202124; font-weight:bold}
+.soubory{display:flex; flex-direction:column; gap:6px; margin-top:8px}
+.soubor{display:flex; align-items:center; gap:10px; border:1px solid #ebebeb; border-radius:8px; padding:8px 10px}
+.soubor .typ{width:34px; height:34px; border-radius:6px; background:#f1f3f4; display:grid; place-items:center; font-size:10px; font-weight:bold; color:var(--sedy); flex:none; overflow:hidden}
+.soubor .typ img{width:100%; height:100%; object-fit:cover}
+.soubor .jm{flex:1; min-width:0}
+.soubor .jm b{display:block; font-weight:normal; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.soubor .jm small{margin:0}
+.soubor label{display:flex; gap:4px; align-items:center; font-size:12px; color:var(--sedy); white-space:nowrap}
+.soubor .smaz{border:0; background:none; color:var(--cervena); cursor:pointer; font-size:18px}
+.upload{border:2px dashed var(--linka); border-radius:10px; padding:16px; text-align:center; color:var(--sedy); cursor:pointer}
+.upload:hover,.upload.nad{border-color:var(--akcent); background:#fffbea}
+.odkazy-edit .radek{display:grid; grid-template-columns:1fr 1.6fr auto auto auto; gap:6px; margin-bottom:6px; align-items:center}
+.odkazy-edit button{border:1px solid var(--linka); background:#fff; border-radius:6px; width:32px; height:34px; cursor:pointer}
+.logo-nahled{display:flex; align-items:center; gap:14px; margin-top:8px}
+.logo-nahled .ram{width:180px; height:64px; border:1px solid #ebebeb; border-radius:8px; display:grid; place-items:center; overflow:hidden; background:#fff}
+.logo-nahled img{max-width:170px; max-height:56px}
+.pamet-polozka{border:1px solid #ececec; border-radius:10px; padding:10px 12px; margin-bottom:8px}
+.pamet-polozka .h{display:flex; align-items:center; gap:8px}
+.pamet-polozka .h b{flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-weight:normal}
+.pamet-polozka .h small{margin:0; color:var(--svetly); white-space:nowrap}
+.pamet-polozka .h label{display:flex; gap:4px; align-items:center; font-size:12px; color:var(--sedy); white-space:nowrap; font-weight:normal}
+.pamet-polozka textarea{width:100%; min-height:70px; margin-top:6px; border:1px solid var(--linka); border-radius:6px; padding:7px 9px; font-size:13px; line-height:1.4; resize:vertical}
+.okno.male h3{font-size:22px; font-weight:normal; margin:8px 0 4px}
+.okno.male p{color:var(--sedy); margin:0 0 16px}
+.okno.male input[type=password]{width:100%; border:1px solid var(--linka); border-radius:6px; padding:12px; font-size:16px; text-align:center}
+.okno.male .hlaseni{color:var(--cervena); min-height:20px; margin-top:8px; font-size:13px}
+.kontext{position:fixed; z-index:25; background:#fff; border:1px solid var(--linka); border-radius:10px; box-shadow:0 4px 16px rgba(0,0,0,.15); padding:4px; min-width:190px}
+.kontext button{display:block; width:100%; text-align:left; border:0; background:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:13.5px}
+.kontext button:hover{background:#f5f5f2}
+.kontext button.cervene{color:var(--cervena)}
+.toast{position:fixed; left:50%; transform:translateX(-50%); bottom:96px; background:#323232; color:#fff; padding:10px 16px; border-radius:8px; z-index:40; box-shadow:0 2px 8px rgba(0,0,0,.3); font-size:14px; max-width:90vw}
+</style>
+</head>
+<body>
+
+<header class="lista">
+  <button class="ikona-tl" id="btnBok" aria-label="Úlohy"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></button>
+  <nav id="odkazy" aria-label="Stránky pushbutton"></nav>
+  <div class="vpravo">
+    <button class="ikona-tl" id="btnNastaveni" title="Nastavení" aria-label="Nastavení">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94c.04-.31.06-.63.06-.94s-.02-.63-.06-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96a7.03 7.03 0 0 0-1.62-.94l-.36-2.54A.48.48 0 0 0 13.92 2h-3.84a.48.48 0 0 0-.48.41l-.36 2.54c-.59.24-1.13.56-1.62.94l-2.39-.96a.49.49 0 0 0-.59.22L2.72 8.47a.48.48 0 0 0 .12.61l2.03 1.58c-.04.31-.07.63-.07.94s.03.63.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.25.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.48.48 0 0 0-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg>
+    </button>
+    <button class="avatar ne" id="btnUcet">Přihlásit</button>
+  </div>
+</header>
+
+<div class="app">
+  <aside class="bok" id="bok">
+    <div class="hore">
+      <button class="tl-nova" id="btnNova"><i></i>Nová úloha</button>
+      <input class="hledat-ulohy" id="hledatUlohy" placeholder="Hledat v úlohách…" type="search">
+    </div>
+    <div class="seznam" id="seznam"></div>
+    <div class="dole"><span id="stavPameti"></span><span class="sync" id="stavSync"></span><button id="btnPamet">Paměť</button></div>
+  </aside>
+  <div class="zastin" id="zastin"></div>
+
+  <main class="hlavni" id="hlavni">
+    <div class="konverzace" id="konverzace"></div>
+    <div class="vstup-obal">
+      <form class="vstup" id="formVstup" autocomplete="off">
+        <div class="karty" id="karty"></div>
+        <textarea id="dotaz" rows="1" placeholder="Napište zadání…" aria-label="Zpráva"></textarea>
+        <div class="radek">
+          <button type="button" class="ikona-tl" id="btnPriloha" title="Přiložit soubory (PDF, Word, Excel, fotky, text)" aria-label="Přiložit soubor">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.5 6v11.5a4 4 0 1 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 1 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 1 0-8 0v12.5a5.5 5.5 0 1 0 11 0V6h-1.5z"/></svg>
+          </button>
+          <select id="vyberModel" title="Model">
+            <option value="claude-haiku-5-5">Rychlý</option>
+            <option value="claude-sonnet-5-5">Standard</option>
+            <option value="claude-opus-5-5">Přesný</option>
+          </select>
+          <label class="revize skryt" id="revizeLbl" title="AI navrhne úpravy přiloženého Wordu a vrátí ho se sledovanými změnami a komentáři"><input type="checkbox" id="revizeChk" checked> Revize Wordu</label>
+          <span class="info" id="infoVstup"></span>
+          <button type="submit" class="tl-odeslat" id="btnOdeslat" aria-label="Odeslat" title="Odeslat (Enter)">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/></svg>
+          </button>
+        </div>
+        <input type="file" id="soubor" multiple class="skryt" accept=".pdf,.docx,.xlsx,.txt,.csv,.md,.json,.xml,.html,.htm,.eml,image/*,application/pdf">
+      </form>
+      <div class="pod-vstupem">Úlohy a paměť se synchronizují mezi vašimi zařízeními. AI může dělat chyby – důležité údaje si ověřte.</div>
+    </div>
+  </main>
+</div>
+
+<div class="clona skryt" id="clonaHeslo">
+  <form class="okno male" id="formHeslo">
+    <div class="logo" style="transform:scale(.55); height:44px" id="logoHeslo"></div>
+    <h3>Přihlášení</h3>
+    <p>Zadejte heslo k AI (stejné jako na AI pracovišti).</p>
+    <input type="password" id="heslo" autocomplete="current-password" placeholder="Heslo">
+    <label style="display:flex; gap:6px; justify-content:center; margin-top:10px; color:var(--sedy)"><input type="checkbox" id="pamatovat" checked> Pamatovat na tomto zařízení</label>
+    <div class="hlaseni" id="hlaseniHeslo"></div>
+    <div style="display:flex; gap:10px; justify-content:center; margin-top:6px">
+      <button type="button" class="tl" id="btnZrusitHeslo">Zrušit</button>
+      <button type="submit" class="tl hlavni">Přihlásit</button>
+    </div>
+  </form>
+</div>
+
+<div class="clona skryt" id="clonaNastaveni">
+  <div class="okno" role="dialog" aria-label="Nastavení">
+    <aside id="nastaveniMenu">
+      <h2>Nastavení</h2>
+      <button data-sekce="pamet" class="zap">🧠 Paměť</button>
+      <button data-sekce="odpovedi">💬 Odpovědi</button>
+      <button data-sekce="agent">🤖 Agent</button>
+      <button data-sekce="branding">🎨 Branding</button>
+      <button data-sekce="lista">🔗 Horní lišta</button>
+      <button data-sekce="ucet">👤 Účet a záloha</button>
+    </aside>
+    <div class="telo">
+      <div class="sekce" data-sekce="pamet">
+        <h3>Paměť z vyřešených úloh</h3>
+        <p class="popis">Po každé odpovědi se úloha krátce shrne (zadání, řešení, důležitá čísla a závěry). U nového dotazu se v paměti najdou související úlohy a jejich shrnutí dostane AI jako podklad. Vše zůstává jen v tomto prohlížeči.</p>
+        <div class="pol"><label class="prepinac">Používat paměť u nových dotazů <input type="checkbox" id="pPouzivat"></label></div>
+        <div class="pol"><label class="prepinac">Automaticky shrnovat úlohy do paměti <input type="checkbox" id="pShrnovat"></label>
+          <small>Shrnutí dělá model Rychlý (Haiku), stojí jen pár haléřů.</small></div>
+        <div class="pol"><label for="pPocet">Kolik souvisejících úloh přiložit k dotazu: <b id="pPocetHodnota"></b></label>
+          <input type="range" id="pPocet" min="1" max="8" step="1" style="width:100%; accent-color:#c99510"></div>
+        <div class="pol"><label for="pTrvale">Trvalé poznámky</label>
+          <textarea id="pTrvale" placeholder="Fakta, která má AI znát vždy. Např.: Sběrné dvory: Zakrytá, Klikatá, Puchmajerova… Rozpočty dělám bez DPH, sazba DPH 21 %."></textarea>
+          <small>Posílají se s každým dotazem.</small></div>
+        <div class="pol"><span class="lab">Úlohy v paměti</span>
+          <input class="hledat-ulohy" id="hledatPamet" placeholder="Hledat v paměti…" type="search" style="margin-bottom:8px">
+          <div id="seznamPamet"></div></div>
+      </div>
+
+      <div class="sekce skryt" data-sekce="odpovedi">
+        <h3>Odpovědi</h3>
+        <p class="popis">Model a podoba odpovědí.</p>
+        <div class="pol"><span class="lab">Výchozí model</span>
+          <div class="volby">
+            <label><input type="radio" name="model" value="claude-haiku-5-5"> Rychlý (Haiku)</label>
+            <label><input type="radio" name="model" value="claude-sonnet-5-5"> Standard (Sonnet)</label>
+            <label><input type="radio" name="model" value="claude-opus-5-5"> Přesný (Opus)</label>
+          </div><small>Model jde přepnout i přímo u pole se zprávou.</small></div>
+        <div class="pol"><label class="prepinac">Jen text a tabulky (bez kódu, HTML a grafů) <input type="checkbox" id="oJenText"></label></div>
+        <div class="pol"><span class="lab">Tabulky</span>
+          <div class="volby">
+            <label><input type="radio" name="tabulky" value="text"> Jako tabulka</label>
+            <label><input type="radio" name="tabulky" value="csv"> Jako CSV</label>
+          </div><small>Každou tabulku lze stáhnout jako CSV (středník, otevře se v Excelu).</small></div>
+        <div class="pol"><span class="lab">Délka odpovědí</span>
+          <div class="volby">
+            <label><input type="radio" name="delka" value="strucna"> Stručné</label>
+            <label><input type="radio" name="delka" value="standard"> Standardní</label>
+            <label><input type="radio" name="delka" value="podrobna"> Podrobné</label>
+          </div></div>
+        <div class="pol"><span class="lab">Šablona pro „⬇ Word“</span>
+          <div class="volby">
+            <label><input type="radio" name="sablona" value="vzor"> Vzor technické zprávy</label>
+            <label><input type="radio" name="sablona" value="ps"> Pražské služby a.s.</label>
+            <label><input type="radio" name="sablona" value="neutral"> Neutrální</label>
+          </div>
+          <div class="dva" style="margin-top:10px"><input type="text" id="oJmeno" placeholder="Zpracoval – jméno"><input type="text" id="oFunkce" placeholder="Funkce"></div>
+          <input type="text" id="oFirma" placeholder="Firma (neutrální šablona)" style="margin-top:8px"></div>
+      </div>
+
+      <div class="sekce skryt" data-sekce="agent">
+        <h3>Agent</h3>
+        <p class="popis">Kdo odpovídá a jak se má chovat.</p>
+        <div class="pol"><span class="lab">Předvolby</span><div class="predvolby" id="predvolbyAgent"></div></div>
+        <div class="pol"><label for="aJmeno">Jméno agenta</label><input type="text" id="aJmeno"></div>
+        <div class="pol"><label for="aRole">Role a pokyny</label><textarea id="aRole"></textarea></div>
+        <div class="pol"><span class="lab">Tón</span>
+          <div class="volby">
+            <label><input type="radio" name="ton" value="vecny"> Věcný</label>
+            <label><input type="radio" name="ton" value="pratelsky"> Přátelský</label>
+            <label><input type="radio" name="ton" value="formalni"> Formální</label>
+            <label><input type="radio" name="ton" value="technicky"> Technický</label>
+          </div></div>
+        <div class="pol"><span class="lab">Vzorové dokumenty (sdílené mezi zařízeními)</span>
+          <div class="soubory" id="seznamVzoru"></div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px"><button class="tl-male" id="btnVzorDocx">⬆ Vzor technické zprávy (.docx)</button><button class="tl-male" id="btnVzorXlsx">⬆ Vzor rozpočtu (.xlsx)</button></div>
+          <input type="file" id="souborVzorDocx" accept=".docx" class="skryt"><input type="file" id="souborVzorXlsx" accept=".xlsx" class="skryt">
+          <label class="prepinac" style="margin-top:10px">Agent „Technické zprávy“ dostává vzor jako ukázku stylu <input type="checkbox" id="aVzorPosilat"></label>
+          <small>Podle vzoru se řídí struktura a styl textu a tlačítko „⬇ Word“ (šablona „Vzor“) z něj převezme záhlaví, zápatí, písma a vzhled tabulek. Autor dokumentu je vždy jméno ze Zpracoval.</small></div>
+        <div class="pol"><label for="aOMne">Kontext o mně</label><textarea id="aOMne" style="min-height:80px" placeholder="Např. pracuji jako technik správy nemovitostí, řeším údržbu budov a veřejné zakázky v Praze."></textarea></div>
+      </div>
+
+      <div class="sekce skryt" data-sekce="branding">
+        <h3>Branding</h3>
+        <p class="popis">Vzhled stránky a podklady ke značce, které AI používá při psaní textů.</p>
+        <div class="pol"><label for="bNazev">Název</label><input type="text" id="bNazev"></div>
+        <div class="pol"><label for="bPodtitul">Podtitul na úvodní obrazovce</label><input type="text" id="bPodtitul"></div>
+        <div class="pol"><span class="lab">Logo</span>
+          <div class="logo-nahled"><div class="ram" id="bLogoNahled"></div>
+            <div style="display:flex; flex-direction:column; gap:6px"><button class="tl-male" id="btnLogo">Nahrát logo</button><button class="tl-male" id="btnLogoSmaz">Výchozí logo</button></div></div>
+          <input type="file" id="souborLogo" accept="image/*" class="skryt"></div>
+        <div class="pol"><label for="bBarva">Akcentní barva</label>
+          <div style="display:flex; gap:10px; align-items:center"><input type="color" id="bBarva" style="width:56px; height:36px; border:1px solid var(--linka); border-radius:6px; padding:2px"><button class="tl-male" id="btnBarvaVychozi">Výchozí žlutá</button></div></div>
+        <div class="pol"><label for="bPopis">Popis značky a tón komunikace</label><textarea id="bPopis" placeholder="Např. Pražské služby a.s., claim „NEPŘEKONATELNÝ SERVIS“, barvy zelená #009645 a oranžová #F27D00…"></textarea></div>
+        <div class="pol"><span class="lab">Soubory k brandingu</span>
+          <div class="upload" id="uploadBrand" tabindex="0">Přetáhněte sem grafický manuál, loga, vzorové dokumenty…<br><small>PDF, obrázky, Word, text · ukládají se jen v tomto prohlížeči</small></div>
+          <input type="file" id="souborBrand" multiple class="skryt" accept=".pdf,.docx,.txt,.md,.csv,.json,image/*">
+          <div class="soubory" id="seznamBrand"></div>
+          <small>Soubory se zaškrtnutím „Posílat AI“ jdou s každou zprávou (zdražuje a zpomaluje).</small></div>
+      </div>
+
+      <div class="sekce skryt" data-sekce="lista">
+        <h3>Horní lišta</h3>
+        <p class="popis">Odkazy na stránky v doméně pushbutton.cz (nebo kamkoliv jinam).</p>
+        <div class="odkazy-edit" id="editOdkazy"></div>
+        <button class="tl-male" id="btnPridatOdkaz">+ Přidat odkaz</button>
+      </div>
+
+      <div class="sekce skryt" data-sekce="ucet">
+        <h3>Účet a záloha</h3>
+        <p class="popis">Úlohy, paměť i nastavení jsou uložené v tomto prohlížeči. Zálohou je přenesete na jiné zařízení – a nepřijdete o ně při smazání dat prohlížeče.</p>
+        <div class="pol"><span class="lab">Přihlášení</span><div id="stavPrihlaseni" style="margin-bottom:8px"></div><button class="tl-male" id="btnOdhlasit">Odhlásit</button></div>
+        <div class="pol"><span class="lab">Záloha</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap"><button class="tl-male" id="btnExport">⬇ Stáhnout zálohu (.json)</button><button class="tl-male" id="btnImport">⬆ Obnovit ze zálohy</button></div>
+          <input type="file" id="souborImport" accept=".json" class="skryt">
+          <small>Záloha obsahuje úlohy, paměť, nastavení, logo i soubory k brandingu. Heslo v ní není.</small></div>
+        <div class="pol"><span class="lab">Společná paměť</span><div id="stavSyncDetail" style="margin-bottom:6px; color:var(--sedy)"></div><button class="tl-male" id="btnSyncNyni">↻ Synchronizovat teď</button>
+          <small>Úlohy, paměť, nastavení a soubory se ukládají i na server (Cloudflare D1) a jsou stejné na všech zařízeních, kde se přihlásíte. Velké přílohy (nad ~0,5 MB) zůstávají jen v zařízení, kde byly nahrány.</small></div>
+        <div class="pol"><span class="lab">Smazání</span><button class="tl-male" id="btnSmazVse" style="color:var(--cervena)">Smazat všechny úlohy</button></div>
+      </div>
+      <div class="spodek"><button class="tl" id="btnZavritNastaveni">Zavřít</button><button class="tl hlavni" id="btnUlozitNastaveni">Uložit</button></div>
+    </div>
+  </div>
+</div>
+
+<script src="sablona.js"></script>
+<script src="dokumenty.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

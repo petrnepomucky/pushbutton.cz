@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI pracoviště · pushbutton</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#26282a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%2326282a'/%3E%3Ccircle cx='32' cy='32' r='20' fill='%23f2c12e' stroke='%23141414' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='9' fill='%23c99510'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --grafit:#232527; --grafit2:#2e3134; --ocel:#3c4044; --ocel2:#5a5f63; --sediva:#9ea3a6; --svetla:#cfd1cc; --plech:#dcddd8;
+  --papir:#f1ecdc; --papir2:#e6dfc8; --zluta:#f2c12e; --zluta2:#d9a514; --zluta3:#a87c06; --cerna:#141414; --cervena:#b8321f;
+  --deco:'Big Shoulders Display', 'Arial Narrow', sans-serif; --text:'IBM Plex Sans Condensed','Arial Narrow',Arial,sans-serif; --mono:'IBM Plex Mono','Courier New',monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:var(--text); color:var(--cerna); min-height:100vh;
+  background:
+    radial-gradient(ellipse at 50% -10%, rgba(242,193,46,.08), transparent 60%),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px),
+    linear-gradient(#4a4e52, #393c40);
+}
+button,input,select,textarea{font:inherit;color:inherit}
+.skryt{display:none!important}
+
+/* ── hlavička ── */
+header.hl{position:relative; overflow:hidden; background:linear-gradient(#2b2e31,#1d1f21); border-bottom:3px solid var(--cerna); color:var(--zluta)}
+header.hl svg.paprsky{position:absolute; inset:0; width:100%; height:100%; opacity:.16; pointer-events:none}
+.hl-in{position:relative; max-width:1500px; margin:0 auto; padding:18px 24px 14px; display:flex; align-items:center; gap:22px}
+.znak{flex:none; width:64px; height:64px; border-radius:50%; background:radial-gradient(circle at 38% 34%, #ffe27a, var(--zluta) 45%, var(--zluta3)); border:4px solid var(--cerna); box-shadow:0 0 0 3px var(--zluta2), 0 4px 0 #000; display:grid; place-items:center}
+.znak span{width:24px; height:24px; border-radius:50%; background:radial-gradient(circle at 40% 35%, #f6d25a, var(--zluta3)); border:3px solid var(--cerna)}
+.titul h1{font-family:var(--deco); font-weight:900; font-size:44px; line-height:.9; letter-spacing:.06em; margin:0; text-transform:uppercase; text-shadow:0 2px 0 #000}
+.titul .pod{font-family:var(--deco); font-weight:600; font-size:13px; letter-spacing:.38em; color:var(--sediva); text-transform:uppercase; margin-top:6px; display:flex; align-items:center; gap:10px}
+.titul .pod::before,.titul .pod::after{content:""; height:1px; width:28px; background:var(--zluta2)}
+.hl-vpravo{margin-left:auto; display:flex; align-items:center; gap:18px}
+.stitek{font-family:var(--deco); font-weight:800; font-size:11px; letter-spacing:.22em; text-transform:uppercase; color:var(--cerna); background:linear-gradient(#f6d561,var(--zluta2)); border:2px solid var(--cerna); padding:5px 10px 4px; box-shadow:inset 0 0 0 2px #f9e39a; position:relative}
+.stitek::before,.stitek::after{content:""; position:absolute; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; background:#5b4304}
+.stitek::before{left:3px}.stitek::after{right:3px}
+.budik{width:150px; flex:none}
+.budik text{font-family:var(--deco); font-weight:800}
+.knofl{width:46px; height:46px; border-radius:50%; border:3px solid var(--cerna); cursor:pointer; background:radial-gradient(circle at 38% 32%, #6d7276, #2a2d30 70%); box-shadow:0 3px 0 #000, inset 0 0 0 2px #7a8084; color:var(--zluta); display:grid; place-items:center; font-size:20px}
+.knofl:active{transform:translateY(2px); box-shadow:0 1px 0 #000, inset 0 0 0 2px #7a8084}
+.pruh{height:12px; background:repeating-linear-gradient(-45deg, var(--zluta) 0 14px, var(--grafit) 14px 28px); border-bottom:2px solid var(--cerna)}
+
+/* ── rozvržení ── */
+main{max-width:1500px; margin:0 auto; padding:20px 24px 40px; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:22px; align-items:start}
+@media (max-width:1100px){main{grid-template-columns:1fr} .budik{display:none}}
+@media (max-width:640px){.papir{padding:20px 16px} .stul{padding:10px} .titul h1{font-size:30px} .titul .pod{letter-spacing:.2em; font-size:11px} .hl-in{padding:14px; gap:12px} .znak{width:46px;height:46px} .stitek{display:none} main{padding:12px}}
+
+/* panel = plechová skříň s nýty a dvojitým art-deco rámem */
+.panel{position:relative; background:linear-gradient(#e2e3de,#cbcdc7); border:2px solid var(--cerna); border-radius:4px; padding:16px; box-shadow:0 6px 0 rgba(0,0,0,.35), inset 0 0 0 5px #eef0eb, inset 0 0 0 6px #8f9496}
+.panel::before{content:""; position:absolute; inset:0; pointer-events:none; border-radius:3px;
+  background:
+    radial-gradient(circle at 12px 12px, #6b7074 0 3px, #2b2d2f 3.5px 4.5px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) 12px, #6b7074 0 3px, #2b2d2f 3.5px 4.5px, transparent 5px),
+    radial-gradient(circle at 12px calc(100% - 12px), #6b7074 0 3px, #2b2d2f 3.5px 4.5px, transparent 5px),
+    radial-gradient(circle at calc(100% - 12px) calc(100% - 12px), #6b7074 0 3px, #2b2d2f 3.5px 4.5px, transparent 5px)}
+.deska{display:flex; align-items:center; gap:12px; margin:-2px 0 14px}
+.deska h2{margin:0; font-family:var(--deco); font-weight:900; font-size:20px; letter-spacing:.24em; text-transform:uppercase; color:var(--zluta); background:var(--grafit); padding:6px 16px 5px 14px; clip-path:polygon(0 0,100% 0,calc(100% - 12px) 100%,0 100%); border-left:6px solid var(--zluta)}
+.deska .cara{flex:1; height:7px; border-top:2px solid var(--grafit); border-bottom:2px solid var(--grafit)}
+.deska .cislo{font-family:var(--deco); font-weight:800; font-size:12px; letter-spacing:.2em; color:var(--ocel2)}
+
+/* ── páska konverzace ── */
+.paska{background:
+    repeating-linear-gradient(transparent 0 27px, rgba(120,100,50,.13) 27px 28px),
+    linear-gradient(var(--papir), var(--papir2));
+  border:2px solid var(--cerna); box-shadow:inset 0 2px 6px rgba(0,0,0,.18); height:min(52vh,560px); min-height:280px; overflow:auto; padding:14px 16px; scroll-behavior:smooth}
+.prazdno{height:100%; display:grid; place-items:center; text-align:center; color:#4b4636}
+.prazdno .ram{border:2px solid #4b4636; outline:1px solid #4b4636; outline-offset:4px; padding:18px 26px; max-width:430px}
+.prazdno b{font-family:var(--deco); font-weight:900; letter-spacing:.22em; font-size:20px; display:block; margin-bottom:8px}
+.prazdno ol{text-align:left; margin:10px 0 0; padding-left:20px; line-height:1.55; font-size:14px}
+.zaz{margin:0 0 16px; animation:vjezd .25s ease-out}
+@keyframes vjezd{from{opacity:0; transform:translateY(6px)}}
+.zaz .hlav{display:flex; align-items:center; gap:8px; font-family:var(--deco); font-weight:800; font-size:12px; letter-spacing:.2em; text-transform:uppercase; margin-bottom:4px}
+.zaz.ja .hlav{color:#6a5a1c}
+.zaz.ai .hlav{color:var(--grafit)}
+.zaz .hlav .meta{font-family:var(--mono); font-weight:400; letter-spacing:0; text-transform:none; font-size:11px; color:#7b7462}
+.zaz.ja .obsah{font-family:var(--mono); font-size:13.5px; white-space:pre-wrap; background:rgba(242,193,46,.18); border-left:4px solid var(--zluta2); padding:8px 10px}
+.zaz.ai .obsah{font-size:15px; line-height:1.5; background:#fffdf5; border:1px solid #b9b19a; border-left:4px solid var(--grafit); padding:10px 14px}
+.zaz.ai.vybrana .obsah{box-shadow:0 0 0 3px var(--zluta)}
+.zaz .obsah h2,.zaz .obsah h3,.zaz .obsah h4,.zaz .obsah h5{font-family:var(--deco); letter-spacing:.06em; margin:.7em 0 .3em; line-height:1.1}
+.zaz .obsah h2{font-size:22px}.zaz .obsah h3{font-size:19px}.zaz .obsah h4,.zaz .obsah h5{font-size:16px}
+.zaz .obsah p{margin:.45em 0}
+.zaz .obsah ul,.zaz .obsah ol{margin:.4em 0; padding-left:1.4em}
+.zaz .obsah table{border-collapse:collapse; font-size:13.5px; margin:.5em 0}
+.zaz .obsah th,.zaz .obsah td{border:1px solid #b9b19a; padding:3px 7px; vertical-align:top}
+.zaz .obsah th{background:var(--grafit); color:var(--zluta); text-align:left}
+.zaz .obsah pre{background:#ece6d2; padding:8px; overflow:auto; font-size:12.5px}
+.zaz .obsah code{font-family:var(--mono); font-size:.9em; background:#ece6d2; padding:0 3px}
+.tab-obal{overflow-x:auto}
+.vpravo{text-align:right}.stred{text-align:center}
+.zaz .akce{display:flex; gap:6px; margin-top:6px; flex-wrap:wrap}
+.zaz .chyba{color:var(--cervena); font-family:var(--mono); font-size:13px; border:2px dashed var(--cervena); padding:8px 10px; background:#fff3ef}
+.kurzor::after{content:"▌"; animation:blik 1s steps(1) infinite; color:var(--zluta3)}
+@keyframes blik{50%{opacity:0}}
+.prilohy-mini{display:flex; flex-wrap:wrap; gap:4px; margin-bottom:4px}
+.prilohy-mini span{font-family:var(--mono); font-size:11px; background:var(--grafit); color:var(--zluta); padding:2px 6px}
+
+/* ── ovládací pult ── */
+.pult{margin-top:14px; display:grid; grid-template-columns:1fr auto; gap:14px; align-items:stretch}
+@media (max-width:640px){.pult{grid-template-columns:1fr}}
+.zasobnik{border:2px dashed var(--ocel2); background:repeating-linear-gradient(45deg, rgba(0,0,0,.03) 0 6px, transparent 6px 12px), #d6d8d2; padding:10px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-height:58px; cursor:pointer; transition:background .15s, border-color .15s}
+.zasobnik.nad{border-color:var(--zluta3); background:#efe2b0}
+.zasobnik .napoveda{font-family:var(--deco); font-weight:800; letter-spacing:.16em; font-size:13px; text-transform:uppercase; color:var(--ocel)}
+.zasobnik .napoveda small{display:block; font-family:var(--text); font-weight:400; letter-spacing:0; text-transform:none; font-size:12px; color:var(--ocel2); margin-top:2px}
+.karta{display:flex; align-items:center; gap:8px; background:var(--papir); border:2px solid var(--cerna); padding:4px 6px 4px 4px; max-width:260px; box-shadow:2px 2px 0 rgba(0,0,0,.4); cursor:default}
+.karta .ik{width:34px; height:40px; flex:none; display:grid; place-items:center; background:var(--grafit); color:var(--zluta); font-family:var(--deco); font-weight:900; font-size:12px; letter-spacing:.06em; overflow:hidden}
+.karta .ik img{width:100%; height:100%; object-fit:cover}
+.karta .jm{font-size:12.5px; line-height:1.15; overflow:hidden}
+.karta .jm b{display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px}
+.karta .jm small{color:#6c6655; font-family:var(--mono); font-size:10.5px}
+.karta .x{border:0; background:none; font-size:18px; cursor:pointer; color:var(--cervena); padding:0 2px; line-height:1}
+.karta.prace .ik{animation:blik 1s steps(1) infinite}
+textarea.vstup{width:100%; min-height:96px; resize:vertical; margin-top:10px; padding:10px 12px; border:2px solid var(--cerna); background:#fbfaf4; font-family:var(--mono); font-size:14px; line-height:1.45; box-shadow:inset 0 2px 4px rgba(0,0,0,.15)}
+textarea.vstup:focus,input.pole:focus,select.pole:focus,textarea.editor:focus{outline:3px solid var(--zluta); outline-offset:0}
+.ridici{display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:space-between; min-width:150px}
+.skupina{border:2px solid var(--cerna); background:var(--grafit2); padding:8px 8px 10px; width:100%}
+.skupina > label,.skupina > .lab{display:block; font-family:var(--deco); font-weight:800; letter-spacing:.2em; font-size:11px; color:var(--sediva); text-transform:uppercase; text-align:center; margin-bottom:6px}
+.prepinac{display:flex; flex-direction:column; gap:4px}
+.prepinac button{display:flex; align-items:center; gap:8px; border:2px solid #000; background:linear-gradient(#4a4f53,#33373a); color:var(--svetla); font-family:var(--deco); font-weight:800; letter-spacing:.14em; font-size:13px; padding:4px 8px; cursor:pointer; text-transform:uppercase; text-align:left}
+.prepinac button i{width:10px; height:10px; border-radius:50%; background:#5a4a1a; border:1px solid #000; flex:none; font-style:normal}
+.prepinac button small{margin-left:auto; font-family:var(--mono); font-size:9px; letter-spacing:0; color:var(--sediva)}
+.prepinac button.zap{background:linear-gradient(#5b6064,#3d4144); color:var(--zluta)}
+.prepinac button.zap i{background:radial-gradient(circle at 40% 35%, #fff3b0, var(--zluta)); box-shadow:0 0 8px var(--zluta)}
+select.pole,input.pole{width:100%; border:2px solid var(--cerna); background:var(--papir); padding:6px 8px; font-size:14px}
+.skupina select.pole{background:#e8e2cc; font-family:var(--deco); font-weight:800; letter-spacing:.06em; font-size:15px}
+.tlacitko-obal{display:grid; place-items:center; gap:6px; padding:4px 0}
+.pushbutton{width:108px; height:108px; border-radius:50%; cursor:pointer; position:relative; border:5px solid var(--cerna);
+  background:radial-gradient(circle at 36% 30%, #fff0a8 0, var(--zluta) 32%, var(--zluta2) 64%, var(--zluta3) 100%);
+  box-shadow:0 0 0 6px #6b7074, 0 0 0 8px #000, 0 9px 0 6px #000, inset 0 -6px 10px rgba(120,80,0,.5);
+  font-family:var(--deco); font-weight:900; font-size:18px; letter-spacing:.06em; color:var(--cerna); transition:transform .06s, box-shadow .06s}
+.pushbutton:hover{filter:brightness(1.05)}
+.pushbutton:active,.pushbutton.stisk{transform:translateY(6px); box-shadow:0 0 0 6px #6b7074, 0 0 0 8px #000, 0 3px 0 6px #000, inset 0 -3px 8px rgba(120,80,0,.6)}
+.pushbutton:disabled{filter:grayscale(.8) brightness(.8); cursor:not-allowed}
+.pushbutton.stop{background:radial-gradient(circle at 36% 30%, #ffb3a1 0, #e0533a 35%, var(--cervena) 70%, #6e1a0e 100%); color:#fff}
+.pushbutton small{display:block; font-size:10px; letter-spacing:.2em; font-weight:800; opacity:.75}
+.zkratka{font-family:var(--mono); font-size:10.5px; color:var(--ocel2)}
+.pod-pultem{display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap; font-size:12.5px; color:var(--ocel)}
+
+/* malá tlačítka – bakelit */
+.tl{display:inline-flex; align-items:center; gap:6px; border:2px solid var(--cerna); background:linear-gradient(#f1f2ee,#c8cac4); padding:5px 11px 4px; cursor:pointer; font-family:var(--deco); font-weight:800; letter-spacing:.14em; font-size:13px; text-transform:uppercase; box-shadow:0 3px 0 #000; white-space:nowrap}
+.tl:active{transform:translateY(2px); box-shadow:0 1px 0 #000}
+.tl.zl{background:linear-gradient(#ffe27a,var(--zluta2))}
+.tl.tm{background:linear-gradient(#4a4f53,#2c2f32); color:var(--zluta)}
+.tl.male{font-size:11px; padding:3px 8px 2px; box-shadow:0 2px 0 #000}
+.tl:disabled{opacity:.45; cursor:not-allowed}
+
+/* ── výstup / šablona ── */
+.ovladani-vystupu{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-bottom:12px}
+.ovladani-vystupu label{display:block; font-family:var(--deco); font-weight:800; letter-spacing:.16em; font-size:11px; text-transform:uppercase; color:var(--ocel); margin-bottom:3px}
+@media (max-width:640px){.ovladani-vystupu{grid-template-columns:1fr 1fr}}
+.listy{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:12px}
+.listy .zarazka{margin-left:auto; display:flex; align-items:center; gap:6px; font-size:13px}
+.stul{background:repeating-linear-gradient(0deg, rgba(0,0,0,.05) 0 2px, transparent 2px 6px), #7a7f83; border:2px solid var(--cerna); padding:22px 18px; max-height:calc(100vh - 220px); min-height:420px; overflow:auto; box-shadow:inset 0 3px 10px rgba(0,0,0,.4)}
+.stul .nic{color:#e6e7e3; text-align:center; font-family:var(--deco); font-weight:800; letter-spacing:.22em; text-transform:uppercase; padding:120px 10px}
+.stul .nic small{display:block; font-family:var(--text); letter-spacing:0; text-transform:none; font-weight:400; margin-top:8px; color:#cfd1cc}
+textarea.editor{width:100%; min-height:360px; border:2px solid var(--cerna); background:#fbfaf4; font-family:var(--mono); font-size:13px; padding:10px; margin-bottom:12px}
+.poznamky{background:#fff6c4; border:2px solid var(--zluta3); padding:8px 12px; margin:0 auto 14px; max-width:794px; font-size:13.5px; box-shadow:3px 3px 0 rgba(0,0,0,.3)}
+.poznamky b{font-family:var(--deco); letter-spacing:.16em; text-transform:uppercase; font-size:12px; display:block; margin-bottom:2px}
+.poznamky p,.poznamky ul{margin:.3em 0}
+
+/* papír A4 – náhled firemní šablony */
+.papir{background:#fff; color:#1a1a1a; max-width:794px; min-height:1000px; margin:0 auto; padding:34px 48px 26px; font-family:Arial, Helvetica, sans-serif; font-size:13.3px; line-height:1.42; box-shadow:0 8px 24px rgba(0,0,0,.45); display:flex; flex-direction:column; -webkit-print-color-adjust:exact; print-color-adjust:exact}
+.papir .pz-telo{flex:1}
+.pz-hlavicka{display:grid; grid-template-columns:67% 33%; margin-bottom:26px}
+.pz-zel{background:#009848; color:#fff; padding:10px 14px}
+.pz-zel b{display:block; font-size:16px; letter-spacing:.02em}
+.pz-zel span{font-size:10px}
+.pz-or{background:#f27d00; color:#fff; font-weight:700; font-size:12px; text-align:right; padding:10px 14px; display:flex; align-items:center; justify-content:flex-end; line-height:1.25}
+.pz-hlavicka-n{display:flex; justify-content:space-between; align-items:baseline; border-bottom:1px solid #999; padding-bottom:6px; margin-bottom:26px; font-size:12px}
+.pz-hlavicka-n span{color:#7f7f7f; font-size:11px}
+.pz-titul{border-bottom:2px solid #f27d00; padding-bottom:8px; margin-bottom:18px}
+.neutral .pz-titul{border-bottom-color:#999}
+.pz-druh{font-size:26px; font-weight:700; letter-spacing:.01em}
+.pz-nazev{font-size:18px; font-weight:700; color:#009645; margin-top:2px}
+.neutral .pz-nazev{color:#333}
+.pz-lok{font-size:14px; color:#5a5a5a}
+.pz-obsah h2{font-size:17px; color:#009645; border-bottom:1px solid #009645; padding-bottom:2px; margin:22px 0 8px}
+.pz-obsah h3{font-size:14.5px; color:#9a5200; margin:16px 0 6px}
+.pz-obsah h4{font-size:13.3px; color:#333; margin:12px 0 4px}
+.neutral .pz-obsah h2{color:#1a1a1a; border-bottom-color:#7f7f7f}
+.neutral .pz-obsah h3{color:#404040}
+.pz-obsah p{margin:0 0 8px}
+.pz-obsah ul,.pz-obsah ol{margin:0 0 8px; padding-left:24px}
+.pz-obsah ul li::marker{color:#f27d00}
+.neutral .pz-obsah ul li::marker{color:#404040}
+.pz-obsah table{width:100%; border-collapse:collapse; font-size:12px; margin:4px 0 12px}
+.pz-obsah th,.pz-obsah td{border:1px solid #d9d9d9; padding:4px 6px; vertical-align:top}
+.pz-obsah th{background:#009645; color:#fff; text-align:left}
+.pz-obsah tr:nth-child(odd) td{background:#f2f8f4}
+.neutral .pz-obsah th{background:#404040}
+.neutral .pz-obsah tr:nth-child(odd) td{background:#f2f2f2}
+.pz-obsah pre{background:#f2f2f2; padding:8px; font-size:11.5px; white-space:pre-wrap}
+.pz-obsah blockquote{margin:0 0 8px; padding-left:10px; border-left:3px solid #f27d00; color:#555; font-style:italic}
+.pz-obsah hr{border:0; border-top:1px solid #bfbfbf}
+.pz-podpis{display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-top:28px; break-inside:avoid}
+.pz-podpis > div{padding:10px 12px; min-height:92px; display:flex; flex-direction:column; gap:1px}
+.pz-p1{background:#dceee4}.pz-p2{background:#fde9d2}
+.neutral .pz-p1,.neutral .pz-p2{background:#f2f2f2}
+.pz-podpis small{font-size:10.5px; font-weight:700; color:#595959}
+.pz-podpis .sedy{color:#595959}
+.pz-pata{border-top:1px solid #ccc; margin-top:26px; padding-top:5px; text-align:center; font-size:10px; color:#595959}
+
+/* ── modální okna ── */
+.clona{position:fixed; inset:0; background:rgba(20,21,22,.82); display:grid; place-items:center; z-index:50; padding:16px;
+  background-image:repeating-linear-gradient(-45deg, rgba(242,193,46,.05) 0 2px, transparent 2px 14px)}
+.okno{width:min(560px,100%); max-height:92vh; overflow:auto}
+.okno.vstupni{width:min(420px,100%); text-align:center}
+.okno .radek{margin-bottom:10px; text-align:left}
+.okno .radek label{display:block; font-family:var(--deco); font-weight:800; letter-spacing:.16em; font-size:12px; text-transform:uppercase; color:var(--ocel); margin-bottom:3px}
+.okno .tlacitka{display:flex; gap:10px; justify-content:flex-end; margin-top:14px; flex-wrap:wrap}
+.okno p.drobne{font-size:12.5px; color:var(--ocel); margin:6px 0}
+.okno code{font-family:var(--mono); font-size:12px; background:var(--papir2); padding:0 3px}
+.vstup-znak{margin:6px auto 12px; width:84px; height:84px}
+.vstupni h3{font-family:var(--deco); font-weight:900; letter-spacing:.24em; font-size:24px; margin:0 0 4px; text-transform:uppercase}
+.vstupni .hlaseni{min-height:20px; color:var(--cervena); font-family:var(--mono); font-size:12.5px; margin-top:8px}
+.oddel{border:0; border-top:2px solid var(--grafit); border-bottom:1px solid #fff; margin:14px 0}
+.toast{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--grafit); color:var(--zluta); border:2px solid var(--zluta); padding:8px 16px; font-family:var(--deco); font-weight:800; letter-spacing:.14em; text-transform:uppercase; font-size:13px; z-index:60; box-shadow:0 4px 0 #000}
+
+/* ── tisk: jen papír ── */
+@media print{
+  @page{size:A4; margin:12mm}
+  body{background:#fff}
+  header.hl,.pruh,#panelPult,.deska,.ovladani-vystupu,.listy,.poznamky,textarea.editor,.toast,.clona{display:none!important}
+  main{display:block; padding:0; max-width:none}
+  .panel{border:0; box-shadow:none; padding:0; background:none}
+  .panel::before{display:none}
+  .stul{background:none; border:0; box-shadow:none; padding:0; max-height:none; overflow:visible}
+  .papir{box-shadow:none; max-width:none; min-height:0; padding:0}
+}
+</style>
+</head>
+<body>
+
+<header class="hl">
+  <svg class="paprsky" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <g fill="#f2c12e" id="paprsky"></g>
+  </svg>
+  <div class="hl-in">
+    <div class="znak" aria-hidden="true"><span></span></div>
+    <div class="titul">
+      <h1>AI pracoviště</h1>
+      <div class="pod">Přesný nástroj pro práci s dokumenty</div>
+    </div>
+    <div class="hl-vpravo">
+      <div class="stitek">Typ PB-36 · pushbutton</div>
+      <svg class="budik" viewBox="0 0 150 92" aria-label="Spotřeba poslední odpovědi">
+        <title id="budikTitul">Tokeny poslední odpovědi</title>
+        <defs>
+          <radialGradient id="cifernik" cx="50%" cy="85%" r="80%"><stop offset="0" stop-color="#f6f0da"/><stop offset="1" stop-color="#d9cfae"/></radialGradient>
+        </defs>
+        <path d="M8 86 A67 67 0 0 1 142 86 Z" fill="url(#cifernik)" stroke="#141414" stroke-width="4"/>
+        <path d="M117 41 A60 60 0 0 1 135 86" fill="none" stroke="#b8321f" stroke-width="5"/>
+        <g id="rysky" stroke="#141414"></g>
+        <text x="75" y="70" text-anchor="middle" font-size="7.5" fill="#5a5f63" letter-spacing="1.5">TOKENY ×1000</text>
+        <g id="rucicka"><line x1="75" y1="86" x2="75" y2="34" stroke="#141414" stroke-width="3" stroke-linecap="round"/></g>
+        <circle cx="75" cy="86" r="6" fill="#f2c12e" stroke="#141414" stroke-width="3"/>
+      </svg>
+      <button class="knofl" id="btnNastaveni" title="Nastavení" aria-label="Nastavení">⚙</button>
+    </div>
+  </div>
+</header>
+<div class="pruh"></div>
+
+<main>
+  <!-- LEVÁ STRANA: PULT -->
+  <section class="panel" id="panelPult">
+    <div class="deska"><h2>Pult</h2><div class="cara"></div><div class="cislo">I.</div></div>
+
+    <div class="paska" id="paska" aria-live="polite"></div>
+
+    <div class="pult">
+      <div>
+        <div class="zasobnik" id="zasobnik" tabindex="0" role="button" aria-label="Přidat soubory">
+          <div class="napoveda" id="napovedaZasobnik">▼ Zásobník dokumentů
+            <small>Přetáhněte sem soubory nebo klikněte · PDF, Word, Excel, fotky, text · lze i vložit Ctrl+V</small>
+          </div>
+        </div>
+        <input type="file" id="soubor" multiple class="skryt"
+          accept=".pdf,.docx,.xlsx,.txt,.csv,.md,.json,.xml,.html,.htm,.eml,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif,image/*,application/pdf">
+        <textarea class="vstup" id="vstup" placeholder="Zadání… např. „Z přiložených fotek a poznámek připrav technickou zprávu na opravu fasády.“"></textarea>
+      </div>
+      <div class="ridici">
+        <div class="skupina">
+          <span class="lab">Přesnost</span>
+          <div class="prepinac" id="prepinacModel">
+            <button data-model="claude-haiku-5-5"><i></i>Rychlý<small>haiku</small></button>
+            <button data-model="claude-sonnet-5-5"><i></i>Standard<small>sonnet</small></button>
+            <button data-model="claude-opus-5-5"><i></i>Přesný<small>opus</small></button>
+          </div>
+        </div>
+        <div class="skupina">
+          <label for="typ">Výstup</label>
+          <select class="pole" id="typ"></select>
+        </div>
+        <div class="tlacitko-obal">
+          <button class="pushbutton" id="btnOdeslat" title="Odeslat (Ctrl+Enter)">ODESLAT</button>
+          <span class="zkratka">Ctrl + Enter</span>
+        </div>
+      </div>
+    </div>
+    <div class="pod-pultem">
+      <span id="stavPrace">Připraveno.</span>
+      <button class="tl male" id="btnNova">↺ Nová práce</button>
+    </div>
+  </section>
+
+  <!-- PRAVÁ STRANA: VÝSTUP -->
+  <section class="panel">
+    <div class="deska"><h2>Výstup</h2><div class="cara"></div><div class="cislo">II.</div></div>
+    <div class="ovladani-vystupu">
+      <div><label for="vSablona">Šablona</label>
+        <select class="pole" id="vSablona">
+          <option value="ps">Pražské služby a.s.</option>
+          <option value="neutral">Neutrální</option>
+          <option value="vlastni">Vlastní šablona .docx</option>
+        </select></div>
+      <div><label for="vDruh">Druh dokumentu</label><input class="pole" id="vDruh"></div>
+      <div><label for="vNazev">Název</label><input class="pole" id="vNazev"></div>
+      <div><label for="vLokalita">Lokalita / akce</label><input class="pole" id="vLokalita" placeholder="např. Sběrný dvůr Zakrytá"></div>
+    </div>
+    <div class="listy">
+      <button class="tl zl" id="btnWord" disabled>⬇ Word</button>
+      <button class="tl" id="btnTisk" disabled>⎙ Tisk / PDF</button>
+      <button class="tl" id="btnUpravit" disabled>✎ Upravit text</button>
+      <button class="tl" id="btnKopirovat" disabled>⧉ Kopírovat</button>
+      <label class="zarazka"><input type="checkbox" id="vPodpis"> Podpisový blok</label>
+    </div>
+    <textarea class="editor skryt" id="editor" spellcheck="true"></textarea>
+    <div class="stul" id="stul">
+      <div class="nic">Zde vyjede hotový dokument<small>Odpověď se automaticky vloží do zvolené firemní šablony.</small></div>
+    </div>
+  </section>
+</main>
+
+<!-- VSTUP -->
+<div class="clona" id="clonaVstup">
+  <div class="panel okno vstupni">
+    <svg class="vstup-znak" viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="38" fill="#f2c12e" stroke="#141414" stroke-width="5"/><circle cx="42" cy="42" r="26" fill="none" stroke="#141414" stroke-width="2"/><path d="M42 20v14M42 50v14M20 42h14M50 42h14" stroke="#141414" stroke-width="3"/><circle cx="42" cy="42" r="7" fill="#141414"/></svg>
+    <h3>Vstup na pracoviště</h3>
+    <p class="drobne">Zadejte vstupní heslo.</p>
+    <form id="formVstup">
+      <input class="pole" type="password" id="heslo" autocomplete="current-password" placeholder="Heslo" style="text-align:center; font-size:18px">
+      <label class="drobne" style="display:flex; gap:6px; justify-content:center; margin-top:8px"><input type="checkbox" id="pamatovat"> Pamatovat na tomto zařízení</label>
+      <div class="tlacitka" style="justify-content:center"><button class="tl zl" type="submit">▶ Vstoupit</button></div>
+    </form>
+    <div class="hlaseni" id="hlaseniVstup"></div>
+  </div>
+</div>
+
+<!-- NASTAVENÍ -->
+<div class="clona skryt" id="clonaNastaveni">
+  <div class="panel okno">
+    <div class="deska"><h2>Nastavení</h2><div class="cara"></div></div>
+    <div class="radek"><label for="nJmeno">Zpracoval (jméno)</label><input class="pole" id="nJmeno"></div>
+    <div class="radek"><label for="nFunkce">Funkce</label><input class="pole" id="nFunkce"></div>
+    <div class="radek"><label for="nFirma">Firma (neutrální šablona, kontext pro AI)</label><input class="pole" id="nFirma"></div>
+    <div class="radek"><label for="nLokalita">Výchozí lokalita / akce</label><input class="pole" id="nLokalita"></div>
+    <hr class="oddel">
+    <div class="radek">
+      <label>Vlastní šablona Word</label>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">
+        <button class="tl male" id="btnNahrajSablonu">⬆ Nahrát .docx</button>
+        <button class="tl male" id="btnSmazSablonu">✕ Odebrat</button>
+        <span id="infoSablona" class="drobne"></span>
+      </div>
+      <input type="file" id="souborSablona" accept=".docx" class="skryt">
+      <p class="drobne">Do šablony napište značku <code>{{OBSAH}}</code> na místo, kam se má vložit text. Další značky: <code>{{NAZEV}}</code> <code>{{DRUH}}</code> <code>{{LOKALITA}}</code> <code>{{DATUM}}</code> <code>{{ZPRACOVAL}}</code> <code>{{FUNKCE}}</code> (fungují i v záhlaví a zápatí). Bez <code>{{OBSAH}}</code> se text přidá na konec šablony.</p>
+    </div>
+    <hr class="oddel">
+    <p class="drobne">Přílohy se v jedné práci posílají s každou další zprávou znovu (AI je tak má stále k dispozici). U velkých PDF proto po dokončení začněte „Novou práci“. Konverzace se nikam neukládá, po zavření stránky zmizí.</p>
+    <div class="tlacitka">
+      <button class="tl" id="btnOdhlasit">⏻ Odhlásit</button>
+      <button class="tl zl" id="btnUlozitNastaveni">✓ Uložit</button>
+    </div>
+  </div>
+</div>
+
+<script src="sablona.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

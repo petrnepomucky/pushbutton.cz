@@ -1,3 +1,19 @@
+# ai.pushbutton.cz – výstupy a export
+
+Vlevo chat (stejné chaty jako na pushbutton.cz, načtené z prohlížeče a synchronizované), vpravo vybraný výstup ve finální podobě – dokument ve firemní šabloně.
+
+- Každá odpověď AI je celý dokument. Karta „Výstup N“ v chatu ho zobrazí vpravo, šipky přepínají verze.
+- Nad dokumentem: šablona (Pražské služby / Neutrální / vlastní .docx), druh, název, lokalita, podpisový blok.
+- Export: **Word**, **PDF** (tisk), **Excel** (rozpočet se vzorci, slepý rozpočet, tabulky jako CSV), **Kopírovat** (formátovaně do Wordu/Outlooku), **Upravit** (ruční úprava textu).
+- „Poznámky pro zpracovatele“ na konci odpovědi se zobrazí žlutě nad dokumentem a do exportu nejdou.
+- Druh výstupu (Technická zpráva, Rozpočet, Shrnutí, Kontrola smlouvy, Dopis, Poptávka) se volí ve spodní liště chatu.
+
+Kód je společný s pushbutton.cz – viz `web/NAVOD.md`.
+
+---
+
+Původní návod k nasazení:
+
 # AI pracoviště – ai.pushbutton.cz
 
 Webová stránka s vlastní AI (Claude API). Umí nahrávat soubory a vkládat odpovědi do firemní šablony ve Wordu.

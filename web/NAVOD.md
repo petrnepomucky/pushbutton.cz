@@ -1,18 +1,16 @@
-# pushbutton.cz – AI chat s pamětí
+# pushbutton.cz – AI chat s dokumenty
 
-Chat s vlastní AI (Claude API přes worker `ai-pushbutton-cz`). Nahoře je úzká lišta s odkazy, vlevo seznam úloh a uprostřed konverzace.
+Čistý textový chat s vlastní AI (Claude API přes worker `ai-pushbutton-cz`). Vlevo seznam chatů, uprostřed konverzace.
 
-- **Úlohy** (konverzace) se ukládají v prohlížeči (IndexedDB) a po obnovení stránky zůstanou.
-- **Paměť:** po každé odpovědi model Haiku úlohu krátce shrne (zadání, řešení, klíčová data, rozhodnutí). U nového dotazu se v paměti najdou související úlohy (fulltext bez diakritiky) a jejich shrnutí dostane AI jako podklad. Odpověď ukáže, ze kterých úloh čerpala.
-- **Trvalé poznámky** v Nastavení → Paměť jdou s každým dotazem.
-- **Odpovědi:** jen text a tabulky (vypínatelné). Tabulky jako tabulka nebo CSV, ke stažení CSV. Tlačítko „⬇ Word“ uloží odpověď do šablony PS nebo do neutrální šablony.
-- **Přílohy:** PDF, Word, Excel, fotky, text (přetažením, sponkou nebo Ctrl+V).
-- **Nastavení:** paměť, odpovědi, agent, branding (logo, barva, soubory ke značce), horní lišta, účet a záloha (export a import všech úloh).
+- **Paměť prohlížeče:** chaty se ukládají průběžně do IndexedDB – i rozepsaný text, přiložené soubory a rozpracovaná odpověď. Po odchodu na jinou stránku a návratu se otevře poslední chat přesně tam, kde jste skončili.
+- **Přílohy:** PDF, Word, Excel, fotky, text (sponkou, přetažením nebo Ctrl+V).
+- **Synchronizace:** chaty se přes `/api/data` (D1) sdílejí s ai.pushbutton.cz a dalšími zařízeními.
+- **Export:** u odpovědi „Do výstupů“ otevře chat na ai.pushbutton.cz, kde je dokument ve firemní šabloně ke stažení (Word, PDF, Excel).
+
+## Kód
+
+Společný kód pro obě domény je ve složce `spolecne/` (`app.js`, `app.css`, `sablona.js`, `dokumenty.js`). Po úpravě spusťte `spolecne/sestav.sh`, který ho zkopíruje do `web/public` a `ai/public`. Režim určuje `data-rezim` v `index.html` (`chat` / `prac`). Předchozí verze jsou ve složce `archiv/`.
 
 ## Nasazení
 
-Automaticky přes GitHub Actions (`.github/workflows/cloudflare.yml`) při změně ve složce `web/`. Workflow potřebuje secret `CLOUDFLARE_API_TOKEN`. Worker `pushbutton-web` předává `/api/*` přes service binding do workeru `ai-pushbutton-cz`, kde jsou API klíč a heslo.
-
-## Upozornění
-
-Data jsou jen v prohlížeči. Smazáním dat prohlížeče se smažou i úlohy, proto občas stáhněte zálohu (Nastavení → Účet a záloha).
+Automaticky přes GitHub Actions (`.github/workflows/cloudflare.yml`) při změně ve složkách `ai/` a `web/`.
