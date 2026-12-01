@@ -12,3 +12,5 @@ V `public/index.html` v sekci `#aplikace` zkopírujte blok `<a class="app" …>�
 ## Nasazení
 
 Automaticky přes GitHub Actions (`.github/workflows/cloudflare.yml`) při změně ve složkách `ai/` a `web/`.
+Workery v Cloudflare: **`pushbutton-cz`** (tato stránka, domény pushbutton.cz a www.pushbutton.cz) a **`ai-pushbutton-cz`** (aplikace, ai.pushbutton.cz).
+Nasazuje jen GitHub Action – napojení „Workers Builds“ (Settings → Build) v Cloudflare má být u obou workerů odpojené, jinak se kód nasazuje dvakrát.
