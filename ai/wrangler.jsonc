@@ -22,7 +22,7 @@
   ],
   "vars": {
     "ADMIN_EMAIL": "skriptuje-05potreba@icloud.com",
-    "ODESILATEL": "ucty@pushbutton.cz",
+    "ODESILATEL": "ucty@posta.pushbutton.cz",
     "ZAKLAD_URL": "https://ai.pushbutton.cz"
   },
   "observability": { "enabled": true }

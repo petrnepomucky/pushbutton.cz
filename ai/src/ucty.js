@@ -86,7 +86,7 @@ async function upozorniSpravce(env, u, zaklad) {
     <p style="margin:18px 0 0;font-size:12.5px;color:#77756e">Po schválení dostane ${KREDITY_START} kreditů (1 kredit = 1 dotaz).</p></div>`;
   await env.POSTA.send({
     to: env.ADMIN_EMAIL,
-    from: { email: env.ODESILATEL || 'ucty@pushbutton.cz', name: 'pushbutton' },
+    from: { email: env.ODESILATEL || 'ucty@posta.pushbutton.cz', name: 'pushbutton' },
     subject: `Nový účet: ${u.jmeno} (${u.email})`,
     text, html,
   });

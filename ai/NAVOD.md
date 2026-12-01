@@ -39,9 +39,12 @@ Kdokoli si v přihlašovacím okně může **založit účet** (jméno, e-mail, 
 
 E-maily na ověřenou adresu jsou zdarma i na bezplatném tarifu.
 
-1. Cloudflare → **Compute → Email Service → Email Routing** → u domény `pushbutton.cz` zapnout Email Routing (přidá DNS záznamy MX/SPF).
-2. **Destination addresses** → přidat `skriptuje-05potreba@icloud.com` a v iCloud poště potvrdit ověřovací e-mail.
-3. Hotovo – binding `POSTA` je v `wrangler.jsonc`. Odesílá se z `ucty@pushbutton.cz`, ta adresa nemusí existovat jako schránka.
+Email Routing se zapíná jen na poddoméně `posta.pushbutton.cz`. Hlavní doména pushbutton.cz si tak nechá své MX a SPF záznamy (pošta u Ignum) beze změny.
+
+1. Cloudflare → **Compute → Email Service → Email Routing** → doména `pushbutton.cz`. U hlavní domény **nic nemazat ani nepřidávat**.
+2. Dole v sekci **Subdomains** přidat poddoménu `posta` a nechat Cloudflare přidat její DNS záznamy (MX a SPF pro `posta.pushbutton.cz`).
+3. **Destination addresses** → přidat `skriptuje-05potreba@icloud.com` a v iCloud poště potvrdit ověřovací e-mail.
+4. Hotovo – binding `POSTA` je v `wrangler.jsonc`, odesílá se z `ucty@posta.pushbutton.cz` (schránka existovat nemusí).
 
 Kdyby iCloud zprávy házel do nevyžádané pošty, označte první z nich jako „Není nevyžádaná“.
 Adresu správce a odesílatele lze změnit ve `wrangler.jsonc` (`vars` a `send_email`).
