@@ -1,5 +1,5 @@
 {
-  // Promo stránka pushbutton.cz – odkazy na aplikace (pushbutton AI běží na ai.pushbutton.cz)
+  // Promo stránka PushButton (pushbutton.cz) – odkazy na aplikace (PushButtON běží na ai.pushbutton.cz)
   "name": "pushbutton-cz",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",

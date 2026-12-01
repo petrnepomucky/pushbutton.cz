@@ -1,6 +1,6 @@
-# pushbutton.cz – promo stránka
+# PushButton – promo stránka (pushbutton.cz)
 
-Jednoduchá stránka s představením a odkazy na aplikace. Samotná AI aplikace je na **ai.pushbutton.cz** (složka `ai/`, návod v `ai/NAVOD.md`).
+Jednoduchá stránka značky **PushButton** s představením a odkazy na aplikace. AI asistent **PushButtON** je na **ai.pushbutton.cz** (složka `ai/`, návod v `ai/NAVOD.md`).
 
 - `public/index.html` – celá stránka (HTML + CSS v jednom souboru, bez závislostí).
 - `src/worker.js` – přesměruje `www.` na holou doménu, staré odkazy na chaty (`pushbutton.cz/#u=…`) a staré adresy `/api/…` vede na ai.pushbutton.cz.

@@ -1,4 +1,4 @@
-// AI pracoviště — serverová část (Cloudflare Worker)
+// PushButtON — serverová část (Cloudflare Worker)
 // Drží API klíč v tajnosti a přeposílá dotazy z prohlížeče do Claude API.
 // Statické soubory (stránka) obsluhuje Cloudflare z ./public.
 
@@ -106,7 +106,7 @@ export default {
         telo.output_config = { effort: model === 'claude-haiku-5-5' ? 'low' : 'medium' };
       }
 
-      // Volitelné hledání na webu (vyhledávací stránka pushbutton.cz)
+      // Volitelné hledání na webu (přepínač „Web“)
       if (vstup.web && typeof vstup.web === 'object') {
         const domeny = (x) => (Array.isArray(x) ? x : []).map((d) => String(d).trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(Boolean).slice(0, 20);
         const nastroj = { type: model === 'claude-haiku-5-5' ? 'web_search_20250305' : 'web_search_20260209', name: 'web_search', max_uses: Math.min(Math.max(Number(vstup.web.max_uses) || 3, 1), 10) };

@@ -1,4 +1,4 @@
-// pushbutton AI — chat na ai.pushbutton.cz
+// PushButtON — AI chat na ai.pushbutton.cz (vytvořil PushButton)
 // Chaty se ukládají v prohlížeči (IndexedDB) průběžně – i rozepsaný text, přílohy a rozpracovaná odpověď.
 // Správci se mezi zařízeními synchronizují přes /api/data (Cloudflare D1); uživatelé s účtem mají chaty jen v prohlížeči.
 (function () {
@@ -36,8 +36,10 @@
 
   // ───────── nastavení ─────────
   const MODELY = { 'claude-haiku-5-5': 'Rychlý', 'claude-sonnet-5-5': 'Standard', 'claude-opus-5-5': 'Přesný' };
-  const VYCHOZI = { model: 'claude-sonnet-5-5', jmeno: 'Petr Nepomucký', funkce: 'Technik správy nemovitostí', firma: 'Pražské služby a.s.', web: false, premysleni: false, pokyny: '' };
+  const VYCHOZI = { model: 'claude-sonnet-5-5', jmeno: '', funkce: '', firma: '', web: false, premysleni: false, pokyny: '' };
   const N = Object.assign({}, VYCHOZI, LS.get('pb_nast', {}));
+  // dřívější výchozí údaje z jiného projektu odstranit i z uloženého nastavení
+  if (/^pra[žz]sk[ée] slu[žz]by/i.test(N.firma || '')) { N.firma = ''; if (/spr[áa]vy nemovitost/i.test(N.funkce || '')) N.funkce = ''; LS.set('pb_nast', N); }
   const ulozN = () => LS.set('pb_nast', N);
 
   let heslo = SS.get('pb_heslo', null) || LS.get('pb_heslo', null) || LS.get('pb_ai_heslo', null);
@@ -80,7 +82,7 @@
     check: I('<path d="m5 12 5 5 9-10"/>', 16),
     chev: I('<path d="m9 6 6 6-6 6"/>', 14),
   };
-  const znak = (pod) => `<span class="znak-tl" aria-hidden="true"></span><span class="znak-txt">pushbutton${pod ? `<small>${pod}</small>` : ''}</span>`;
+  const znak = (pod) => `<span class="znak-tl" aria-hidden="true"></span><span class="znak-txt">PushButt<b>ON</b>${pod ? `<small>${pod}</small>` : ''}</span>`;
 
   // ───────── kostra stránky ─────────
   const skladatel = () => `
@@ -165,12 +167,12 @@
       <div class="clona skryt" id="clonaNast"><div class="okno">
         <div class="okno-hlava"><h2>Nastavení</h2><button class="ikona" id="btnZavritNast">${IK.x}</button></div>
         <div class="mrizka">
-          <label>Jméno (Zpracoval)<input id="nJmeno"></label>
+          <label>Jméno<input id="nJmeno"></label>
           <label>Funkce<input id="nFunkce"></label>
           <label>Firma<input id="nFirma"></label>
         </div>
         <h3>Osobní pokyny</h3>
-        <p class="drobne">Co má pushbutton vědět o vás a jak má odpovídat. Platí pro všechny chaty.</p>
+        <p class="drobne">Co má PushButtON vědět o vás a jak má odpovídat. Platí pro všechny chaty.</p>
         <textarea id="nPokyny" rows="4" placeholder="Např. Odpovídej stručně, výčty dávej do tabulek, u norem uváděj číslo ČSN."></textarea>
         <div id="sekceUcet" class="skryt"><h3>Účet</h3><p class="drobne" id="infoUcet"></p></div>
         <div id="sekceUcty" class="skryt"><h3>Účty</h3><p class="drobne" id="infoUcty"></p><div class="ucty" id="seznamUcty"></div></div>
@@ -481,7 +483,7 @@
   $('#btnNovy').addEventListener('click', novy);
   function vykresliTitul() {
     $('#titul').textContent = aktivni ? aktivni.nazev || 'Chat' : 'Nový chat';
-    document.title = (aktivni ? aktivni.nazev + ' – ' : '') + 'pushbutton AI';
+    document.title = (aktivni ? aktivni.nazev + ' – ' : '') + 'PushButtON';
   }
 
   // ───────── konverzace ─────────
@@ -619,7 +621,7 @@
 
   function systemovyPokyn() {
     const kdo = N.jmeno ? `Uživatel: ${N.jmeno}${N.funkce ? ', ' + N.funkce : ''}${N.firma ? ', ' + N.firma : ''}.` : '';
-    const zaklad = [`Jsi pushbutton, pracovní AI asistent. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej.',
+    const zaklad = [`Jsi PushButtON, pracovní AI asistent, kterého vytvořil PushButton. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej.',
       'Když neznáš jméno konkrétní osoby (kolegy, adresáta, dodavatele, vedoucího), nevymýšlej ho a nevkládej místo něj zástupnou značku – piš obecně bez jména (např. „kolega z provozu“, „odpovědný pracovník“, „vedení střediska“, oslovení „Dobrý den,“). Text tak bude rovnou použitelný a uživatel si ho případně upraví. Značku [doplnit] použij jen u věcných údajů, bez kterých výstup nedává smysl (částky, data, čísla smluv, rozměry).',
       N.web ? 'Máš k dispozici hledání na webu. Použij ho, když otázka vyžaduje aktuální nebo ověřitelné údaje (ceny, předpisy, kontakty, novinky); české zdroje upřednostni. Fakta z webu opírej o citace.' : '',
       N.pokyny ? `Osobní pokyny uživatele (dodržuj je, pokud neodporují zadání):\n${N.pokyny}` : ''];
@@ -691,7 +693,7 @@
       });
       odp.usage = v.usage;
       if (v.stop === 'max_tokens') odp.chyba = 'Odpověď je zkrácená – dosáhla maximální délky. Napište „pokračuj“.';
-      else if (v.stop === 'refusal') odp.chyba = 'Na tuto žádost pushbutton neodpoví. Zkuste ji formulovat jinak.';
+      else if (v.stop === 'refusal') odp.chyba = 'Na tuto žádost PushButtON neodpoví. Zkuste ji formulovat jinak.';
       else if (v.stop === 'pause_turn') odp.chyba = 'Hledání trvalo příliš dlouho a bylo přerušeno. Napište „pokračuj“.';
       if (odp.premysleniOd && !odp.premysleniDo) odp.premysleniDo = Date.now();
     } catch (e) {
@@ -942,7 +944,7 @@
   });
   $('#btnZaloha').addEventListener('click', () => {
     const data = { verze: 2, vytvoreno: new Date().toISOString(), ulohy: ulohy.filter((u) => u.zpravy.length) };
-    stahni(new Blob([JSON.stringify(data)], { type: 'application/json' }), `pushbutton_zaloha_${new Date().toISOString().slice(0, 10)}.json`);
+    stahni(new Blob([JSON.stringify(data)], { type: 'application/json' }), `PushButtON_zaloha_${new Date().toISOString().slice(0, 10)}.json`);
   });
   $('#btnObnova').addEventListener('click', () => $('#souborZaloha').click());
   $('#souborZaloha').addEventListener('change', async (e) => {
