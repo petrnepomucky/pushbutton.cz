@@ -4,7 +4,7 @@
 
 const MODELY = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const VYCHOZI_MODEL = 'claude-sonnet-5-5';
-const MAX_TOKENU = 16000;
+const MAX_TOKENU = 32000; // odpovědi se streamují, takže delší limit nevadí
 const MAX_VELIKOST = 30 * 1024 * 1024; // 30 MB – Claude API přijme nejvýš 32 MB
 
 function json(data, status = 200) {
@@ -57,18 +57,29 @@ export default {
       try { vstup = await req.json(); } catch { return json({ chyba: 'Neplatný požadavek.' }, 400); }
       if (!Array.isArray(vstup.messages) || !vstup.messages.length) return json({ chyba: 'Chybí zpráva.' }, 400);
 
+      const model = MODELY.includes(vstup.model) ? vstup.model : VYCHOZI_MODEL;
       const telo = {
-        model: MODELY.includes(vstup.model) ? vstup.model : VYCHOZI_MODEL,
+        model,
         max_tokens: Math.min(Number(vstup.max_tokens) || 8000, MAX_TOKENU),
         system: typeof vstup.system === 'string' ? vstup.system.slice(0, 60000) : undefined,
         messages: vstup.messages,
         stream: true,
+        // Automatické cachování předpony konverzace (přílohy se v dalších zprávách neplatí znovu v plné ceně)
+        cache_control: { type: 'ephemeral' },
       };
+
+      // Rozšířené přemýšlení: shrnutí úvah se streamuje do prohlížeče (blok „Přemýšlení“)
+      if (vstup.premysleni) {
+        telo.thinking = { type: 'adaptive', display: 'summarized' };
+        telo.output_config = { effort: 'high' };
+      } else {
+        telo.output_config = { effort: model === 'claude-haiku-5-5' ? 'low' : 'medium' };
+      }
 
       // Volitelné hledání na webu (vyhledávací stránka pushbutton.cz)
       if (vstup.web && typeof vstup.web === 'object') {
         const domeny = (x) => (Array.isArray(x) ? x : []).map((d) => String(d).trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '')).filter(Boolean).slice(0, 20);
-        const nastroj = { type: 'web_search_20250305', name: 'web_search', max_uses: Math.min(Math.max(Number(vstup.web.max_uses) || 3, 1), 10) };
+        const nastroj = { type: model === 'claude-haiku-5-5' ? 'web_search_20250305' : 'web_search_20260209', name: 'web_search', max_uses: Math.min(Math.max(Number(vstup.web.max_uses) || 3, 1), 10) };
         const povolene = domeny(vstup.web.allowed_domains), blokovane = domeny(vstup.web.blocked_domains);
         if (povolene.length) nastroj.allowed_domains = povolene;
         else if (blokovane.length) nastroj.blocked_domains = blokovane;
@@ -76,13 +87,13 @@ export default {
         telo.tools = [nastroj];
       }
 
+      // Když model žádost odmítne (stop_reason „refusal“), API ji samo zkusí na záložním modelu
+      const hlavicky = { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
+      if (model !== 'claude-haiku-5-5') { telo.fallbacks = 'default'; hlavicky['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
+
       const odpoved = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
-        headers: {
-          'x-api-key': env.ANTHROPIC_API_KEY,
-          'anthropic-version': '2023-06-01',
-          'content-type': 'application/json',
-        },
+        headers: hlavicky,
         body: JSON.stringify(telo),
       });
 

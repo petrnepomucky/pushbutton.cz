@@ -52,7 +52,7 @@
     dopis: { nazev: 'Dopis (tištěný)', druh: 'Dopis', pokyn: 'Napiš formální dopis k tisku na hlavičkovém papíře: # Předmět sdělení, pak oslovení, věcný text v odstavcích a zdvořilé zakončení s podpisem (jméno, funkce, firma).' },
     poptavka: { nazev: 'Poptávka', druh: 'Poptávka', pokyn: 'Připrav poptávku pro dodavatele: # Poptávka – předmět, ## 1. Předmět plnění, ## 2. Technická specifikace (tabulka položek s MJ a množstvím), ## 3. Termín a místo plnění, ## 4. Požadavky na nabídku, ## 5. Kontakt.' },
   };
-  const VYCHOZI = { model: 'claude-sonnet-5-5', typ: 'auto', sablona: 'ps', jmeno: 'Petr Nepomucký', funkce: 'Technik správy nemovitostí', firma: 'Pražské služby a.s.', lokalita: '' };
+  const VYCHOZI = { model: 'claude-sonnet-5-5', typ: 'auto', sablona: 'ps', jmeno: 'Petr Nepomucký', funkce: 'Technik správy nemovitostí', firma: 'Pražské služby a.s.', lokalita: '', web: false, premysleni: false, pokyny: '' };
   const N = Object.assign({}, VYCHOZI, LS.get('pb_nast', {}));
   if (!PRESETY[N.typ]) N.typ = 'auto';
   const ulozN = () => LS.set('pb_nast', N);
@@ -88,6 +88,12 @@
     redo: I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>', 16),
     mail: I('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', 16),
     search: I('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 16),
+    globe: I('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', 16),
+    bulb: I('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.4 1 1.1 1 1.8V16h5v-.3c0-.7.4-1.4 1-1.8A6 6 0 0 0 12 3z"/>', 16),
+    star: I('<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', 16),
+    starPlna: I('<path fill="currentColor" d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>', 16),
+    check: I('<path d="m5 12 5 5 9-10"/>', 16),
+    chev: I('<path d="m9 6 6 6-6 6"/>', 14),
   };
   const znak = (pod) => `<span class="znak-tl" aria-hidden="true"></span><span class="znak-txt">pushbutton${pod ? `<small>${pod}</small>` : ''}</span>`;
 
@@ -98,6 +104,8 @@
       <textarea id="dotaz" rows="1" placeholder="${PRAC ? 'Co mám připravit? Např. „Technická zpráva na opravu střechy podle přiložených fotek“' : 'Napište zprávu…'}"></textarea>
       <div class="sklad-lista">
         <button type="button" class="ikona" id="btnPriloha" title="Přidat dokumenty (PDF, Word, Excel, fotky, text)">${IK.clip}</button>
+        <button type="button" class="prepinac" id="btnWeb" title="Hledání na webu – odpověď s aktuálními zdroji">${IK.globe}<span>Web</span></button>
+        <button type="button" class="prepinac" id="btnPremysleni" title="Rozšířené přemýšlení – delší úvaha před odpovědí, vhodné na složitější úlohy">${IK.bulb}<span>Přemýšlení</span></button>
         ${PRAC ? `<select id="typ" class="mini" title="Druh výstupu">${Object.entries(PRESETY).map(([k, p]) => `<option value="${k}">${p.nazev}</option>`).join('')}</select>` : ''}
         <select id="model" class="mini" title="Model">${Object.entries(MODELY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
         <span class="rozpis" id="rozpis"></span>
@@ -192,6 +200,9 @@
           <label>Firma<input id="nFirma"></label>
           <label>Výchozí lokalita<input id="nLokalita"></label>
         </div>
+        <h3>Osobní pokyny</h3>
+        <p class="drobne">Co má pushbutton vědět o vás a jak má odpovídat. Platí pro všechny chaty.</p>
+        <textarea id="nPokyny" rows="4" placeholder="Např. Odpovídej stručně, výčty dávej do tabulek, u norem uváděj číslo ČSN."></textarea>
         <h3>Vlastní šablona Word</h3>
         <p class="drobne">Dokument .docx se značkou <code>{{OBSAH}}</code> v místě textu. Fungují i <code>{{NAZEV}}</code>, <code>{{DRUH}}</code>, <code>{{LOKALITA}}</code>, <code>{{DATUM}}</code>, <code>{{ZPRACOVAL}}</code>, <code>{{FUNKCE}}</code>, <code>{{FIRMA}}</code>.</p>
         <div class="radek"><button class="tl" id="btnNahrajSablonu">Nahrát .docx</button><button class="tl" id="btnSmazSablonu">Odebrat</button><span class="drobne" id="infoSablona"></span></div>
@@ -216,6 +227,8 @@
   const nazevSouboru = (n, pr) => (String(n || 'pushbutton').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w-]+/g, '_').replace(/_+/g, '_').replace(/^_|_$/g, '').slice(0, 60) || 'pushbutton') + '.' + pr;
   function stahni(blob, jm) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = jm; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   const mdHtml = (t) => S.htmlBloky(S.parseMd(t));
+  // v chatu mají bloky kódu tlačítko Kopírovat
+  const mdChat = (t) => mdHtml(t).replace(/<pre>/g, `<div class="kod"><button type="button" class="kod-kop" data-akce="kod">${IK.copy}<span>Kopírovat</span></button><pre>`).replace(/<\/pre>/g, '</pre></div>');
   // Druh odpovědi: AI začíná značkou [[DOKUMENT]] / [[EMAIL]] / [[ODPOVED]] / [[DOTAZ]] (jen na ai.pushbutton.cz)
   const ZNACKY = { DOKUMENT: 'dokument', EMAIL: 'email', 'E-MAIL': 'email', ODPOVED: 'odpoved', 'ODPOVĚĎ': 'odpoved', DOTAZ: 'dotaz' };
   function rozeber(z) {
@@ -269,7 +282,8 @@
   let fronta = new Map(), syncCas = null, syncBezi = false, syncChyba = '';
   function zaServer(u) {
     const k = JSON.parse(JSON.stringify(u));
-    for (const z of k.zpravy || []) {
+    const vse = []; projdiZpravy(k.zpravy, (z) => vse.push(z));
+    for (const z of vse) {
       delete z.bezi;
       for (const p of z.prilohy || []) {
         if (p.blok && JSON.stringify(p.blok).length > 500000) { p.blok = null; p.jenLokalne = true; }
@@ -277,7 +291,7 @@
         if (p.puvodni) { delete p.puvodni; }
       }
     }
-    if (JSON.stringify(k).length > 1800000) for (const z of k.zpravy) for (const p of z.prilohy || []) { p.blok = null; delete p.nahled; p.jenLokalne = true; }
+    if (JSON.stringify(k).length > 1800000) for (const z of vse) for (const p of z.prilohy || []) { p.blok = null; delete p.nahled; p.jenLokalne = true; }
     return k;
   }
   function syncFronta(u, smazano) {
@@ -378,13 +392,13 @@
   const bezDiakr = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   function vykresliSeznam() {
     const q = bezDiakr($('#hledat').value.trim());
-    const sez = ulohy.filter((u) => u.zpravy.length).sort((a, b) => b.upraveno - a.upraveno)
+    const sez = ulohy.filter((u) => u.zpravy.length).sort((a, b) => (b.oblibeny ? 1 : 0) - (a.oblibeny ? 1 : 0) || b.upraveno - a.upraveno)
       .filter((u) => !q || bezDiakr(u.nazev + ' ' + u.zpravy.map((z) => z.text).join(' ')).includes(q));
     let h = '', sk = '';
     for (const u of sez) {
-      const g = skupina(u.upraveno);
+      const g = u.oblibeny ? 'Oblíbené' : skupina(u.upraveno);
       if (g !== sk) { h += `<div class="skupina">${esc(g)}</div>`; sk = g; }
-      h += `<div class="polozka${aktivni === u ? ' akt' : ''}" data-id="${u.id}" role="button" tabindex="0"><span class="pol-nazev">${esc(u.nazev || 'Chat')}</span>${bezi && bezi.u === u ? '<i class="bezi-tecka" title="Píše odpověď"></i>' : ''}<button class="ikona mala" data-akce="prejmenovat" title="Přejmenovat">${IK.edit}</button><button class="ikona mala" data-akce="smazat" title="Smazat">${IK.trash}</button></div>`;
+      h += `<div class="polozka${aktivni === u ? ' akt' : ''}" data-id="${u.id}" role="button" tabindex="0"><span class="pol-nazev">${esc(u.nazev || 'Chat')}</span>${bezi && bezi.u === u ? '<i class="bezi-tecka" title="Píše odpověď"></i>' : ''}<button class="ikona mala${u.oblibeny ? ' oblibeny' : ''}" data-akce="oblibeny" title="${u.oblibeny ? 'Odebrat z oblíbených' : 'Přidat do oblíbených'}">${u.oblibeny ? IK.starPlna : IK.star}</button><button class="ikona mala" data-akce="prejmenovat" title="Přejmenovat">${IK.edit}</button><button class="ikona mala" data-akce="smazat" title="Smazat">${IK.trash}</button></div>`;
     }
     $('#seznam').innerHTML = h || `<div class="prazdne-sez">${q ? 'Nic nenalezeno.' : 'Zatím žádné chaty.'}</div>`;
   }
@@ -393,7 +407,9 @@
     const pol = e.target.closest('.polozka'); if (!pol) return;
     const u = ulohy.find((x) => x.id === pol.dataset.id); if (!u) return;
     const akce = e.target.closest('[data-akce]')?.dataset.akce;
-    if (akce === 'prejmenovat') {
+    if (akce === 'oblibeny') {
+      u.oblibeny = !u.oblibeny; u.upraveno = Math.max(u.upraveno, Date.now() - 1); await ulozUlohu(u); vykresliSeznam();
+    } else if (akce === 'prejmenovat') {
       const n = prompt('Název chatu', u.nazev); if (n == null || !n.trim()) return;
       u.nazev = n.trim().slice(0, 80); u.nazevRucne = true; u.upraveno = Date.now(); await ulozUlohu(u); vykresliSeznam(); vykresliTitul();
     } else if (akce === 'smazat') {
@@ -422,14 +438,14 @@
   function otevri(id, v = -1) {
     ulozKoncept();
     aktivni = ulohy.find((u) => u.id === id) || null;
-    vyber = v; upravuji = false;
+    vyber = v; upravuji = false; upravujiZpravu = -1;
     nastavHash(); nactiKoncept();
     vykresliSeznam(); vykresliKonverzaci(true);
     LS.set('pb_posledni', aktivni ? aktivni.id : null);
   }
   function novy() {
     ulozKoncept();
-    aktivni = null; vyber = -1; upravuji = false;
+    aktivni = null; vyber = -1; upravuji = false; upravujiZpravu = -1;
     nastavHash(); nactiKoncept(); vykresliSeznam(); vykresliKonverzaci();
     LS.set('pb_posledni', null);
     zavriPanely(); $('#dotaz').focus();
@@ -468,18 +484,37 @@
       <span class="vk-meta">${z.bezi ? '<i class="bezi-tecka"></i> Píšu… ' : ''}${slov(r.telo)} ${tvar(slov(r.telo), 'slovo', 'slova', 'slov')}${z.upravenoRucne ? ' · upraveno' : ''}</span></span>
     </button>`;
   }
+  function premysleniHtml(z) {
+    let h = '';
+    if (z.premysleni) {
+      const s = z.premysleniOd && z.premysleniDo ? Math.max(1, Math.round((z.premysleniDo - z.premysleniOd) / 1000)) : 0;
+      const nadpis = z.bezi && !z.premysleniDo ? 'Přemýšlím…' : s ? `Přemýšlení ${s} s` : 'Přemýšlení';
+      h += `<details class="premysleni"${z.bezi && !z.premysleniDo ? ' open' : ''}><summary>${IK.bulb}<span>${nadpis}</span>${IK.chev}</summary><div class="md">${mdHtml(z.premysleni)}</div></details>`;
+    }
+    for (const x of z.hledani || []) h += `<div class="hledani-krok">${IK.globe}<span>${x.dotaz ? `Hledám: „${esc(x.dotaz)}“` : 'Hledám na webu…'}</span>${x.pocet ? `<small>${x.pocet} ${tvar(x.pocet, 'výsledek', 'výsledky', 'výsledků')}</small>` : ''}</div>`;
+    return h;
+  }
+  function zdrojeHtml(z) {
+    if (!z.zdroje?.length || z.bezi) return '';
+    const dom = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
+    return `<details class="zdroje"><summary>${IK.globe}<span>Zdroje (${z.zdroje.length})</span>${IK.chev}</summary><ol>${z.zdroje.map((x) => `<li><a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)}</a><small>${esc(dom(x.url))}</small></li>`).join('')}</ol></details>`;
+  }
   function zpravaHtml(u, z, i) {
-    if (z.role === 'user') return `<div class="zp uziv" data-i="${i}">${prilohyHtml(z)}${z.text ? `<div class="bublina">${esc(z.text).replace(/\n/g, '<br>')}</div>` : ''}</div>`;
+    if (z.role === 'user') {
+      if (upravujiZpravu === i) return `<div class="zp uziv" data-i="${i}">${prilohyHtml(z)}<form class="uprava" data-i="${i}"><textarea rows="3">${esc(z.text || '')}</textarea><div class="uprava-tl"><button type="button" class="tl" data-akce="zrusit-upravu" data-i="${i}">Zrušit</button><button type="submit" class="tl hlavni-tl">Odeslat</button></div></form></div>`;
+      return `<div class="zp uziv" data-i="${i}">${prilohyHtml(z)}${z.text ? `<div class="bublina">${esc(z.text).replace(/\n/g, '<br>')}</div>` : ''}<div class="zp-akce uziv-akce">${verzeHtml(z, i)}${z.text ? `<button class="odkaz" data-akce="kopirovat" data-i="${i}" title="Kopírovat">${IK.copy}</button>` : ''}<button class="odkaz" data-akce="upravit" data-i="${i}" title="Upravit zprávu">${IK.edit}</button></div></div>`;
+    }
     const chyba = z.chyba ? `<div class="zp-chyba">${esc(z.chyba)} <button class="odkaz" data-akce="znovu" data-i="${i}">${IK.redo} Zkusit znovu</button></div>` : '';
     const r = rozeber(z);
-    if (PRAC && (r.typ === 'dokument' || r.typ === 'email')) return `<div class="zp ai" data-i="${i}">${vystupKarta(u, z, i)}${chyba}</div>`;
-    if (z.bezi && !r.telo) return `<div class="zp ai" data-i="${i}"><div class="premyslim"><i class="bezi-tecka"></i> Přemýšlím…</div></div>`;
+    if (PRAC && (r.typ === 'dokument' || r.typ === 'email')) return `<div class="zp ai" data-i="${i}">${premysleniHtml(z)}${vystupKarta(u, z, i)}${chyba}${verzeHtml(z, i) ? `<div class="zp-akce">${verzeHtml(z, i)}</div>` : ''}</div>`;
+    if (z.bezi && !r.telo) return `<div class="zp ai" data-i="${i}">${premysleniHtml(z)}${z.premysleni || z.hledani ? '' : '<div class="premyslim"><i class="bezi-tecka"></i> Přemýšlím…</div>'}</div>`;
     const akce = z.text && !z.bezi ? `<div class="zp-akce">
+        ${verzeHtml(z, i)}
         <button class="odkaz" data-akce="kopirovat" data-i="${i}">${IK.copy} Kopírovat</button>
         ${!PRAC ? `<button class="odkaz" data-akce="vystupy" data-i="${i}">${IK.doc} Do výstupů ${IK.ext}</button>` : ''}
         ${i === u.zpravy.length - 1 ? `<button class="odkaz" data-akce="znovu" data-i="${i}">${IK.redo} Znovu</button>` : ''}
         <span class="model">${esc(MODELY[z.model] || '')}</span></div>` : '';
-    return `<div class="zp ai${r.typ === 'dotaz' ? ' dotaz' : ''}" data-i="${i}"><div class="md">${mdHtml(r.telo || '')}${z.bezi ? '<span class="kurzor"></span>' : ''}</div>${chyba}${akce}</div>`;
+    return `<div class="zp ai${r.typ === 'dotaz' ? ' dotaz' : ''}" data-i="${i}">${premysleniHtml(z)}<div class="md">${mdChat(r.telo || '')}${z.bezi ? '<span class="kurzor"></span>' : ''}</div>${zdrojeHtml(z)}${chyba}${akce}</div>`;
   }
   function uvodHtml() {
     if (PRAC) return `<div class="uvod"><h2>Co připravíme?</h2><p>Napište, co potřebujete. Dokument se zobrazí vpravo ve firemní šabloně (Word, PDF, Excel), e-mail jako koncept do pošty, na otázku dostanete odpověď tady v chatu.</p>
@@ -513,13 +548,32 @@
     const n = e.target.closest('.navrh'); if (n) { $('#dotaz').value = n.dataset.text; autoVyska(); $('#dotaz').focus(); return; }
     const k = e.target.closest('.vystup-karta'); if (k) { vyber = +k.dataset.i; upravuji = false; nastavHash(); $$('.vystup-karta').forEach((x) => x.classList.toggle('akt', x === k)); vykresliVystup(); prepniMobil('vystup'); return; }
     const b = e.target.closest('[data-akce]'); if (!b || !aktivni) return;
+    if (b.dataset.akce === 'kod') { const t = b.parentElement.querySelector('pre')?.textContent || ''; return kopirujText(t); }
     const i = +b.dataset.i, z = aktivni.zpravy[i];
+    if (b.dataset.akce === 'vetev') return prepniVetev(aktivni, i, +b.dataset.k);
+    if (b.dataset.akce === 'upravit') {
+      if (bezi) return toast('Počkejte na dokončení odpovědi');
+      upravujiZpravu = i; vykresliKonverzaci();
+      const ta = $(`.uprava[data-i="${i}"] textarea`); if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); ta.style.height = Math.min(ta.scrollHeight + 2, 320) + 'px'; }
+      return;
+    }
+    if (b.dataset.akce === 'zrusit-upravu') { upravujiZpravu = -1; return vykresliKonverzaci(); }
+    if (b.dataset.akce === 'kopirovat' && z.role === 'user') return kopirujText(z.text || '');
     if (b.dataset.akce === 'kopirovat') { const t = rozeber(z).telo; kopirujText(t, mdHtml(t)); }
     else if (b.dataset.akce === 'znovu') znovu(aktivni);
     else if (b.dataset.akce === 'vystupy') {
       const u = aktivni; u.upraveno = Math.max(u.upraveno, Date.now() - 1); await ulozUlohu(u); await syncOdeslat();
       window.open(`${AI_URL}/#u=${u.id}&v=${i}`, '_blank', 'noopener');
     }
+  });
+  $('#sloupec').addEventListener('submit', (e) => {
+    const f = e.target.closest('.uprava'); if (!f || !aktivni) return;
+    e.preventDefault(); odeslatUpravu(aktivni, +f.dataset.i, f.querySelector('textarea').value);
+  });
+  $('#sloupec').addEventListener('keydown', (e) => {
+    const f = e.target.closest?.('.uprava'); if (!f) return;
+    if (e.key === 'Escape') { upravujiZpravu = -1; vykresliKonverzaci(); }
+    else if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && !matchMedia('(pointer:coarse)').matches) { e.preventDefault(); f.requestSubmit(); }
   });
   async function kopirujText(text, html) {
     try {
@@ -535,6 +589,8 @@
     if (!r.ok) { let m = `Chyba serveru (${r.status}).`; try { m = (await r.json()).chyba || m; } catch {} const e = new Error(m); e.status = r.status; throw e; }
     const ctec = r.body.getReader(), dec = new TextDecoder();
     let buf = '', text = '', stop = null; const usage = { vstup: 0, vystup: 0 };
+    const st = { premysleni: '', hledani: [], zdroje: [] }; const json = {}; // json: rozepsané vstupy nástrojů podle indexu bloku
+    const zdroj = (url, title) => { if (url && !st.zdroje.some((x) => x.url === url)) st.zdroje.push({ url, title: title || url }); };
     for (;;) {
       const { done, value } = await ctec.read(); if (done) break;
       buf += dec.decode(value, { stream: true });
@@ -544,19 +600,27 @@
         for (const l of ud.split('\n')) {
           if (!l.startsWith('data:')) continue;
           let d; try { d = JSON.parse(l.slice(5)); } catch { continue; }
-          if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') { text += d.delta.text; if (priTextu) priTextu(text); }
+          if (d.type === 'content_block_delta' && d.delta?.type === 'text_delta') { text += d.delta.text; if (priTextu) priTextu(text, st); }
+          else if (d.type === 'content_block_delta' && d.delta?.type === 'thinking_delta') { st.premysleni += d.delta.thinking || ''; if (priTextu) priTextu(text, st); }
+          else if (d.type === 'content_block_delta' && d.delta?.type === 'input_json_delta') json[d.index] = (json[d.index] || '') + (d.delta.partial_json || '');
+          else if (d.type === 'content_block_delta' && d.delta?.type === 'citations_delta') { zdroj(d.delta.citation?.url, d.delta.citation?.title); if (priTextu) priTextu(text, st); }
+          else if (d.type === 'content_block_start' && d.content_block?.type === 'server_tool_use') { json[d.index] = ''; st.hledani.push({ dotaz: '', i: d.index }); if (priTextu) priTextu(text, st); }
+          else if (d.type === 'content_block_start' && d.content_block?.type === 'web_search_tool_result') { const c = d.content_block.content; if (Array.isArray(c)) { const h = st.hledani[st.hledani.length - 1]; if (h) h.pocet = c.length; } if (priTextu) priTextu(text, st); }
+          else if (d.type === 'content_block_stop' && json[d.index] != null) { const h = st.hledani.find((x) => x.i === d.index); if (h) { try { h.dotaz = JSON.parse(json[d.index] || '{}').query || ''; } catch {} } delete json[d.index]; if (priTextu) priTextu(text, st); }
           else if (d.type === 'message_start') usage.vstup = d.message?.usage?.input_tokens || 0;
           else if (d.type === 'message_delta') { usage.vystup = d.usage?.output_tokens || 0; stop = d.delta?.stop_reason; }
           else if (d.type === 'error') throw new Error(d.error?.message || 'Chyba při generování odpovědi.');
         }
       }
     }
-    return { text, usage, stop };
+    return { text, usage, stop, ...st };
   }
 
   function systemovyPokyn(typ) {
     const kdo = N.jmeno ? `Uživatel: ${N.jmeno}${N.funkce ? ', ' + N.funkce : ''}${N.firma ? ', ' + N.firma : ''}.` : '';
-    const zaklad = [`Jsi pushbutton, pracovní AI asistent. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej; co v podkladech chybí, označ [doplnit].'];
+    const zaklad = [`Jsi pushbutton, pracovní AI asistent. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej; co v podkladech chybí, označ [doplnit].',
+      N.web ? 'Máš k dispozici hledání na webu. Použij ho, když otázka vyžaduje aktuální nebo ověřitelné údaje (ceny, předpisy, kontakty, novinky); české zdroje upřednostni. Fakta z webu opírej o citace.' : '',
+      N.pokyny ? `Osobní pokyny uživatele (dodržuj je, pokud neodporují zadání):\n${N.pokyny}` : ''];
     if (!PRAC) return [...zaklad, 'Formátuj Markdownem: krátké odstavce, nadpisy ##, odrážky, tučné zvýraznění a tabulky. Nepiš HTML. Programový kód jen když o něj uživatel výslovně žádá.'].filter(Boolean).join('\n\n');
     const p = PRESETY[typ] || PRESETY.auto;
     return [...zaklad,
@@ -620,14 +684,16 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     prilohy = []; ulozPrilohy(); vykresliKarty(); $('#dotaz').value = ''; autoVyska();
     await generuj(u);
   }
-  async function generuj(u) {
+  async function generuj(u, vetevNa = -1) {
     const typ = PRAC ? N.typ : undefined;
     const odp = { role: 'assistant', text: '', model: N.model, cas: Date.now(), bezi: true, typ };
-    u.zpravy.push(odp); u.upraveno = Date.now();
+    if (vetevNa >= 0) novaVetev(u, vetevNa, odp); else u.zpravy.push(odp);
+    u.upraveno = Date.now();
     if (PRAC) vyber = -1;
     nastavHash(); vykresliKonverzaci(true); vykresliSeznam();
     await ulozUlohu(u, false);
-    const telo = { model: N.model, system: systemovyPokyn(typ), messages: zpravyProApi(u.zpravy.slice(0, -1)), max_tokens: PRAC ? 16000 : 8000 };
+    const telo = { model: N.model, system: systemovyPokyn(typ), messages: zpravyProApi(u.zpravy.slice(0, -1)), max_tokens: N.premysleni ? 32000 : PRAC ? 16000 : 8000, premysleni: !!N.premysleni };
+    if (N.web) telo.web = { max_uses: 5 };
     if (JSON.stringify(telo).length > 28 * 1048576) {
       u.zpravy.pop(); odp.bezi = false;
       toast('Přílohy v tomto chatu jsou dohromady větší než 28 MB – založte nový chat'); vykresliKonverzaci(); return;
@@ -635,12 +701,20 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     const ctrl = new AbortController(); bezi = { u, odp, ctrl }; nastavOdesilani();
     let posledniUlozeni = Date.now();
     try {
-      const v = await zavolej(telo, ctrl.signal, (t) => {
-        odp.text = t; obnovPosledni(u);
+      const v = await zavolej(telo, ctrl.signal, (t, st) => {
+        if (st.premysleni && !odp.premysleniOd) odp.premysleniOd = Date.now();
+        if (t && odp.premysleniOd && !odp.premysleniDo) odp.premysleniDo = Date.now();
+        odp.text = t; odp.premysleni = st.premysleni || undefined;
+        odp.hledani = st.hledani.length ? st.hledani.map(({ dotaz, pocet }) => ({ dotaz, pocet })) : undefined;
+        odp.zdroje = st.zdroje.length ? st.zdroje.slice(0, 30) : undefined;
+        obnovPosledni(u);
         if (Date.now() - posledniUlozeni > 1500) { posledniUlozeni = Date.now(); DB.uloz('ulohy', u); }
       });
       odp.usage = v.usage;
       if (v.stop === 'max_tokens') odp.chyba = 'Odpověď je zkrácená – dosáhla maximální délky. Napište „pokračuj“.';
+      else if (v.stop === 'refusal') odp.chyba = 'Na tuto žádost pushbutton neodpoví. Zkuste ji formulovat jinak.';
+      else if (v.stop === 'pause_turn') odp.chyba = 'Hledání trvalo příliš dlouho a bylo přerušeno. Napište „pokračuj“.';
+      if (odp.premysleniOd && !odp.premysleniDo) odp.premysleniDo = Date.now();
     } catch (e) {
       if (e.status === 401) { odhlasit(); }
       odp.chyba = e.name === 'AbortError' ? (odp.text ? 'Zastaveno.' : 'Zastaveno před odpovědí.') : e.message;
@@ -657,8 +731,46 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
   async function znovu(u) {
     if (bezi) return;
     if (!heslo) return chciHeslo(() => znovu(u));
+    const posl = u.zpravy[u.zpravy.length - 1];
+    // Hotová odpověď se nezahodí – nová vznikne jako další verze (přepínač ‹ 2 / 2 ›)
+    if (posl && posl.role === 'assistant' && posl.text && u.zpravy.length >= 2) return generuj(u, u.zpravy.length - 1);
     while (u.zpravy.length && u.zpravy[u.zpravy.length - 1].role === 'assistant') u.zpravy.pop();
     if (!u.zpravy.length) return;
+    await generuj(u);
+  }
+
+  // ───────── verze (větve) konverzace ─────────
+  // Zpráva v místě větvení drží vetve = [ocas0, ocas1, …] (každý ocas = zprávy od tohoto místa do konce) a vetev = index aktuální.
+  const projdiZpravy = (zs, f) => { for (const z of zs || []) { if (!z) continue; f(z); for (const t of z.vetve || []) projdiZpravy(t, f); } };
+  function ulozVetev(u, b) {
+    const z = u.zpravy[b];
+    z.vetve[z.vetev] = u.zpravy.slice(b).map((x, j) => (j ? x : { ...x, vetve: undefined, vetev: undefined }));
+    return z.vetve;
+  }
+  function novaVetev(u, b, nova) {
+    const z = u.zpravy[b];
+    if (!z.vetve) { z.vetve = []; z.vetev = 0; }
+    const V = ulozVetev(u, b);
+    Object.assign(nova, { vetve: V, vetev: V.length }); V.push(null);
+    u.zpravy = u.zpravy.slice(0, b).concat([nova]);
+  }
+  async function prepniVetev(u, b, k) {
+    if (bezi) return toast('Počkejte na dokončení odpovědi');
+    const z = u.zpravy[b]; if (!z?.vetve) return;
+    const V = ulozVetev(u, b), t = V[k]; if (!t) return;
+    u.zpravy = u.zpravy.slice(0, b).concat([Object.assign({}, t[0], { vetve: V, vetev: k })], t.slice(1));
+    if (PRAC) vyber = -1;
+    u.upraveno = Date.now(); await ulozUlohu(u); vykresliKonverzaci();
+  }
+  const verzeHtml = (z, i) => (z.vetve && z.vetve.length > 1 ? `<span class="verze-nav"><button class="ikona mala" data-akce="vetev" data-k="${z.vetev - 1}" data-i="${i}" ${z.vetev ? '' : 'disabled'} title="Předchozí verze">${IK.left}</button><span>${z.vetev + 1} / ${z.vetve.length}</span><button class="ikona mala" data-akce="vetev" data-k="${z.vetev + 1}" data-i="${i}" ${z.vetev < z.vetve.length - 1 ? '' : 'disabled'} title="Další verze">${IK.right}</button></span>` : '');
+  let upravujiZpravu = -1;
+  async function odeslatUpravu(u, i, text) {
+    if (bezi) return;
+    if (!heslo) return chciHeslo(() => odeslatUpravu(u, i, text));
+    const puv = u.zpravy[i];
+    upravujiZpravu = -1;
+    if (!text.trim() && !puv.prilohy?.length) return vykresliKonverzaci();
+    novaVetev(u, i, { role: 'user', text: text.trim(), prilohy: puv.prilohy, cas: Date.now() });
     await generuj(u);
   }
   async function pojmenuj(u) {
@@ -689,6 +801,12 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     const r = $('#rozpis');
     const n = prilohy.length; r.textContent = n ? `${n} ${tvar(n, 'příloha', 'přílohy', 'příloh')}` : '';
   }
+  function vykresliPrepinace() {
+    for (const [id, k] of [['#btnWeb', 'web'], ['#btnPremysleni', 'premysleni']]) { const b = $(id); b.classList.toggle('zapnuto', !!N[k]); b.setAttribute('aria-pressed', N[k] ? 'true' : 'false'); }
+  }
+  $('#btnWeb').addEventListener('click', () => { N.web = !N.web; ulozN(); vykresliPrepinace(); toast(N.web ? 'Hledání na webu zapnuto' : 'Hledání na webu vypnuto'); });
+  $('#btnPremysleni').addEventListener('click', () => { N.premysleni = !N.premysleni; ulozN(); vykresliPrepinace(); toast(N.premysleni ? 'Rozšířené přemýšlení zapnuto' : 'Rozšířené přemýšlení vypnuto'); });
+  vykresliPrepinace();
   $('#model').value = N.model;
   $('#model').addEventListener('change', (e) => { N.model = e.target.value; ulozN(); });
   if (PRAC) { $('#typ').value = N.typ; $('#typ').addEventListener('change', (e) => { N.typ = e.target.value; ulozN(); }); }
@@ -1005,6 +1123,7 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
 
   // ───────── nastavení ─────────
   function otevriNastaveni() {
+    $('#nPokyny').value = N.pokyny || '';
     $('#nJmeno').value = N.jmeno; $('#nFunkce').value = N.funkce; $('#nFirma').value = N.firma; $('#nLokalita').value = N.lokalita;
     $('#infoSablona').textContent = vlastniSablona ? vlastniSablona.nazev : 'nenahraná';
     $('#btnOdhlasit').textContent = heslo ? 'Odhlásit' : 'Přihlásit';
@@ -1015,7 +1134,7 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
   $('#btnZavritNast').addEventListener('click', () => $('#clonaNast').classList.add('skryt'));
   $('#clonaNast').addEventListener('click', (e) => { if (e.target.id === 'clonaNast') $('#clonaNast').classList.add('skryt'); });
   $('#btnUlozitNast').addEventListener('click', () => {
-    N.jmeno = $('#nJmeno').value.trim(); N.funkce = $('#nFunkce').value.trim(); N.firma = $('#nFirma').value.trim(); N.lokalita = $('#nLokalita').value.trim();
+    N.jmeno = $('#nJmeno').value.trim(); N.funkce = $('#nFunkce').value.trim(); N.firma = $('#nFirma').value.trim(); N.lokalita = $('#nLokalita').value.trim(); N.pokyny = $('#nPokyny').value.trim().slice(0, 4000);
     ulozN(); $('#clonaNast').classList.add('skryt'); toast('Nastavení uloženo'); vykresliKonverzaci();
   });
   $('#btnOdhlasit').addEventListener('click', () => { $('#clonaNast').classList.add('skryt'); if (heslo) { odhlasit(); toast('Odhlášeno'); } chciHeslo(); });
@@ -1048,6 +1167,9 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { $('#clonaNast').classList.add('skryt'); zavriPanely(); $('#menuExcel')?.classList.add('skryt'); }
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && e.shiftKey && e.key.toLowerCase() === 'o') { e.preventDefault(); novy(); }            // nový chat
+    else if (mod && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); if (PRAC) $('#btnVyberChat').click(); else { $('#bok').classList.add('otevreny'); $('#hledat').focus(); } } // hledat v chatech
   });
 
   // varování při odchodu během psaní odpovědi (rozpracovaný text se i tak uloží)
@@ -1064,7 +1186,8 @@ Značky nikdy nekombinuj a nepiš nic před značkou.`,
     // odpověď přerušená zavřením stránky
     for (const u of ulohy) {
       let zmena = false;
-      for (const z of u.zpravy) if (z.bezi) { z.bezi = false; z.chyba = z.text ? 'Odpověď se nedokončila – stránka byla zavřena. Text výše je uložený.' : 'Odpověď se nedokončila – stránka byla zavřena.'; zmena = true; }
+      const vse = []; projdiZpravy(u.zpravy, (z) => vse.push(z));
+      for (const z of vse) if (z.bezi) { z.bezi = false; z.chyba = z.text ? 'Odpověď se nedokončila – stránka byla zavřena. Text výše je uložený.' : 'Odpověď se nedokončila – stránka byla zavřena.'; zmena = true; }
       if (zmena) DB.uloz('ulohy', u);
     }
     const st = await DB.get('stav', 'prilohy'); if (st?.seznam?.length) prilohy = st.seznam;

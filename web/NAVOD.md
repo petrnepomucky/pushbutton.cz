@@ -5,6 +5,11 @@
 - **Paměť prohlížeče:** chaty se ukládají průběžně do IndexedDB – i rozepsaný text, přiložené soubory a rozpracovaná odpověď. Po odchodu na jinou stránku a návratu se otevře poslední chat přesně tam, kde jste skončili.
 - **Přílohy:** PDF, Word, Excel, fotky, text (sponkou, přetažením nebo Ctrl+V).
 - **Synchronizace:** chaty se přes `/api/data` (D1) sdílejí s ai.pushbutton.cz a dalšími zařízeními.
+- **Hledání na webu** (přepínač „Web“ u pole zprávy): odpověď s aktuálními údaji, nahoře vidět hledané dotazy, pod odpovědí seznam zdrojů.
+- **Rozšířené přemýšlení** (přepínač „Přemýšlení“): delší úvaha před odpovědí, shrnutí úvahy v rozbalovacím bloku „Přemýšlení X s“.
+- **Verze odpovědí:** „Znovu“ i úprava vlastní zprávy (tužka u bubliny) vytvoří novou verzi; mezi verzemi se přepíná šipkami ‹ 1 / 2 ›.
+- **Osobní pokyny** v Nastavení platí pro všechny chaty. Chaty lze označit hvězdičkou (skupina Oblíbené). Bloky kódu mají tlačítko Kopírovat.
+- **Zkratky:** Ctrl/⌘+Shift+O nový chat, Ctrl/⌘+K hledat v chatech.
 - **Export:** u odpovědi „Do výstupů“ otevře chat na ai.pushbutton.cz, kde je dokument ve firemní šabloně ke stažení (Word, PDF, Excel).
 
 ## Kód
