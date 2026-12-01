@@ -1,4 +1,4 @@
-/* pushbutton AI — vzhled aplikace na ai.pushbutton.cz */
+/* PushButtON — vzhled aplikace na ai.pushbutton.cz */
 :root {
   --bg: #ffffff;
   --bg2: #f7f7f5;
@@ -31,6 +31,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 .znak { display: inline-flex; align-items: center; gap: 9px; text-decoration: none; font-weight: 650; letter-spacing: -.01em; font-size: 16px; }
 .znak-tl { width: 22px; height: 22px; border-radius: 7px; background: var(--akcent); box-shadow: inset 0 -2px 0 var(--akcent2); position: relative; flex: none; }
 .znak-tl::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--tmava); }
+.znak-txt b { font-weight: inherit; color: var(--akcent2); }
 .znak-txt small { font-weight: 500; color: var(--text3); margin-left: 6px; font-size: 14px; }
 .znak.velky { font-size: 20px; margin-bottom: 6px; }
 .znak.velky .znak-tl { width: 28px; height: 28px; border-radius: 9px; }

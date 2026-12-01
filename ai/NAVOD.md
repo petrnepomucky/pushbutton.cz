@@ -1,7 +1,9 @@
-# pushbutton AI – ai.pushbutton.cz
+# PushButtON – ai.pushbutton.cz
 
-Celá aplikace je na jednom místě: **ai.pushbutton.cz**. Vlevo seznam chatů, uprostřed konverzace s AI (Claude API).
-Promo stránka s odkazy na aplikace je na pushbutton.cz (složka `web/`).
+**PushButtON** je AI asistent, kterého vytvořil **PushButton**. Celá aplikace je na jednom místě: **ai.pushbutton.cz**. Vlevo seznam chatů, uprostřed konverzace s AI (Claude API).
+Promo stránka PushButton s odkazy na aplikace je na pushbutton.cz (složka `web/`).
+
+Psaní názvů: aplikace/agent **PushButtON**, tvůrce a značka **PushButton**. Domény zůstávají malými písmeny.
 
 ## Funkce
 
@@ -17,7 +19,7 @@ Promo stránka s odkazy na aplikace je na pushbutton.cz (složka `web/`).
 
 ## Kód
 
-- `public/index.html`, `public/app.js`, `public/app.css` – aplikace v prohlížeči; `public/sablona.js` – převod Markdownu na HTML a čtení příloh Word.
+- `public/index.html`, `public/app.js`, `public/app.css` – aplikace v prohlížeči; `public/markdown.js` – převod Markdownu na HTML a čtení příloh Word.
 - `src/worker.js` – server na Cloudflaru: drží API klíč a heslo, přeposílá dotazy do Claude API.
 - `src/ucty.js` – účty s kredity a schvalování.
 - `wrangler.jsonc` – konfigurace workeru `ai-pushbutton-cz` s doménou `ai.pushbutton.cz`.

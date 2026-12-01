@@ -1,5 +1,5 @@
 {
-  // AI pracoviště — ai.pushbutton.cz
+  // PushButtON — ai.pushbutton.cz
   // Tajné hodnoty se NEZAPISUJÍ sem, ale v Cloudflare → Settings → Variables and Secrets:
   //   ANTHROPIC_API_KEY  … API klíč z platform.claude.com
   //   APP_HESLO          … heslo pro vstup na stránku

@@ -74,7 +74,7 @@ async function upozorniSpravce(env, u, zaklad) {
   if (!env.POSTA) return;
   const k = await podpis(env, u.id);
   const odkaz = `${zaklad}/api/ucet/rozhodni?id=${u.id}&k=${k}`;
-  const text = `Nový účet na pushbutton.cz čeká na schválení.\n\nJméno: ${u.jmeno}\nE-mail: ${u.email}\nPoznámka: ${u.poznamka || '—'}\n\nSchválit nebo zamítnout: ${odkaz}\n\nPo schválení dostane ${KREDITY_START} kreditů. Kredity dobijete v Nastavení aplikace → Účty.`;
+  const text = `Nový účet v PushButtON čeká na schválení.\n\nJméno: ${u.jmeno}\nE-mail: ${u.email}\nPoznámka: ${u.poznamka || '—'}\n\nSchválit nebo zamítnout: ${odkaz}\n\nPo schválení dostane ${KREDITY_START} kreditů. Kredity dobijete v Nastavení aplikace → Účty.`;
   const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;color:#1c1c1a;max-width:480px">
     <p style="margin:0 0 14px"><b>Nový účet čeká na schválení</b></p>
     <table style="border-collapse:collapse;margin:0 0 18px;font-size:14px">
@@ -86,14 +86,14 @@ async function upozorniSpravce(env, u, zaklad) {
     <p style="margin:18px 0 0;font-size:12.5px;color:#77756e">Po schválení dostane ${KREDITY_START} kreditů (1 kredit = 1 dotaz).</p></div>`;
   await env.POSTA.send({
     to: env.ADMIN_EMAIL,
-    from: { email: env.ODESILATEL || 'ucty@posta.pushbutton.cz', name: 'pushbutton' },
+    from: { email: env.ODESILATEL || 'ucty@posta.pushbutton.cz', name: 'PushButtON' },
     subject: `Nový účet: ${u.jmeno} (${u.email})`,
     text, html,
   });
 }
 
 function stranka(nadpis, obsah) {
-  return new Response(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(nadpis)} – pushbutton</title>
+  return new Response(`<!DOCTYPE html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(nadpis)} – PushButtON</title>
 <style>body{margin:0;font:16px/1.5 -apple-system,"Segoe UI",Inter,Arial,sans-serif;color:#1c1c1a;background:#f6f5f1;display:grid;place-items:center;min-height:100vh;padding:16px;box-sizing:border-box}
 .k{background:#fff;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.08);padding:28px;max-width:420px;width:100%}h1{font-size:20px;margin:0 0 14px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 20px;font-size:15px}dt{color:#77756e}dd{margin:0;word-break:break-word}

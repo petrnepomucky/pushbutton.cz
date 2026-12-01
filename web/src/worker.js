@@ -1,5 +1,5 @@
-// Promo stránka pushbutton.cz — statická stránka s odkazy na aplikace.
-// Aplikace samotné běží na vlastních subdoménách (ai.pushbutton.cz).
+// Promo stránka PushButton (pushbutton.cz) — statická stránka s odkazy na aplikace.
+// Aplikace samotné běží na vlastních subdoménách (PushButtON na ai.pushbutton.cz).
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
