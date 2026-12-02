@@ -266,3 +266,27 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--a
 .ucet-info .drobne { margin: 2px 0 0; word-break: break-word; }
 .ucet-akce { display: flex; flex-wrap: wrap; gap: 6px; }
 .ucet-akce .tl { height: 30px; padding: 0 10px; font-size: 13px; }
+
+/* ── agenti a dokumenty podle vzoru ── */
+.agent-znak { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: var(--ag, var(--akcent)); color: #1c1c1a; font-size: 12px; font-weight: 700; flex: none; box-shadow: inset 0 -2px 0 rgba(0, 0, 0, .12); }
+.agent-znak.velky { width: 48px; height: 48px; border-radius: 14px; font-size: 22px; margin-bottom: 12px; }
+.uvod p small { color: var(--text3); font-size: 12.5px; }
+.stav-agent { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text2); white-space: nowrap; max-width: 40%; overflow: hidden; }
+.stav-agent:empty { display: none; }
+.stav-agent span { overflow: hidden; text-overflow: ellipsis; }
+select.agent-vyber { font-weight: 550; color: var(--text); max-width: 190px; }
+.dok { border: 1px solid var(--linka); border-radius: 12px; overflow: hidden; margin: 2px 0 4px; background: var(--bg); box-shadow: var(--stin); }
+.dok-hlava { display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; background: var(--bg2); border-bottom: 1px solid var(--linka); font-size: 13.5px; color: var(--text2); }
+.dok-hlava > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dok-hlava b { color: var(--text); font-weight: 600; }
+.dok-hlava small { color: var(--text3); }
+.dok-hlava .tl { height: 30px; font-size: 13px; }
+.dok-telo { padding: 18px 22px 8px; }
+.dok-telo h1 { font-size: 22px; margin: 0 0 14px; letter-spacing: -.01em; }
+.menu-vzory { position: fixed; z-index: 60; width: 290px; background: var(--bg); border: 1px solid var(--linka); border-radius: 12px; box-shadow: 0 12px 40px rgba(0, 0, 0, .16); padding: 6px; }
+.menu-vzory .menu-titul { font-size: 11.5px; font-weight: 600; color: var(--text3); padding: 6px 8px 4px; }
+.menu-vzory button { display: flex; align-items: flex-start; gap: 8px; width: 100%; text-align: left; border: 0; background: none; padding: 8px; border-radius: 8px; color: var(--text2); }
+.menu-vzory button:hover { background: var(--bg2); color: var(--text); }
+.menu-vzory button span { display: flex; flex-direction: column; min-width: 0; }
+.menu-vzory b { font-weight: 600; color: var(--text); font-size: 14px; }
+.menu-vzory small { font-size: 12px; color: var(--text3); }

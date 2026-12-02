@@ -3,6 +3,7 @@
 // Statické soubory (stránka) obsluhuje Cloudflare z ./public.
 
 import { obsluzUcty, ucetZTokenu, odectiKredit, vratKredit } from './ucty.js';
+import { obsluzAgenty, podkladyAgenta } from './agenti.js';
 
 const MODELY = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const VYCHOZI_MODEL = 'claude-sonnet-5-5';
@@ -37,6 +38,16 @@ async function overHeslo(req, env) {
   return ok;
 }
 
+// Podklady agenta se vloží před obsah první zprávy uživatele (stejná předpona = levnější díky cachování)
+function sPodklady(zpravy, bloky) {
+  const out = zpravy.slice();
+  const i = out.findIndex((z) => z && z.role === 'user');
+  if (i < 0) return out;
+  const obsah = Array.isArray(out[i].content) ? out[i].content : [{ type: 'text', text: String(out[i].content ?? '') }];
+  out[i] = { role: 'user', content: [...bloky, ...obsah] };
+  return out;
+}
+
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
@@ -44,6 +55,10 @@ export default {
     // Účty s kredity (registrace, přihlášení, schvalování, správa)
     const ucty = await obsluzUcty(req, env, ctx, { jeSpravce: () => overHeslo(req, env) });
     if (ucty) return ucty;
+
+    // Agenti, zdroje informací a vzorové dokumenty (správa na /admin)
+    const agenti = await obsluzAgenty(req, env, { jeSpravce: () => overHeslo(req, env), ucetZTokenu });
+    if (agenti) return agenti;
 
     if (url.pathname === '/api/prihlaseni' && req.method === 'POST') {
       if (!env.APP_HESLO || !env.ANTHROPIC_API_KEY) {
@@ -71,6 +86,18 @@ export default {
       if (!Array.isArray(vstup.messages) || !vstup.messages.length) return json({ chyba: 'Chybí zpráva.' }, 400);
 
       let model = MODELY.includes(vstup.model) ? vstup.model : VYCHOZI_MODEL;
+
+      // Agent: vlastní pokyny + podklady (zdroje a vzory) vložené serverem na začátek konverzace
+      let agent = null;
+      if (vstup.agent && vstup.ucel !== 'nazev') {
+        agent = await podkladyAgenta(env, vstup.agent, !ucet);
+        if (agent?.chyba) return json({ chyba: agent.chyba }, 404);
+        if (agent) {
+          if (agent.agent.model) model = agent.agent.model;
+          if (agent.agent.web === 'zapnuto' && !vstup.web) vstup.web = { max_uses: 5 };
+          if (agent.agent.web === 'vypnuto') vstup.web = null;
+        }
+      }
       // Pojmenování chatu je drobnost – nestojí kredit, ale je omezené na krátký vstup i výstup
       const jenNazev = vstup.ucel === 'nazev';
       if (jenNazev) {
@@ -82,17 +109,18 @@ export default {
       const strop = ucet ? 16000 : MAX_TOKENU;
       if (ucet && vstup.web) vstup.web.max_uses = Math.min(Number(vstup.web.max_uses) || 3, 3);
 
-      let kredity = null;
+      let kredity = null, cena = 1;
       if (ucet && !jenNazev) {
-        kredity = await odectiKredit(env, ucet.id);
-        if (kredity === null) return json({ chyba: 'Došly vám kredity. O dobití požádejte správce.', kredity: 0 }, 402);
+        cena = agent?.agent?.kredity || 1;
+        kredity = await odectiKredit(env, ucet.id, cena);
+        if (kredity === null) return json({ chyba: cena > 1 ? `Na dotaz tomuto agentovi potřebujete ${cena} kredity. O dobití požádejte správce.` : 'Došly vám kredity. O dobití požádejte správce.', kredity: ucet.kredity }, 402);
       }
 
       const telo = {
         model,
         max_tokens: Math.min(Number(vstup.max_tokens) || 8000, strop),
-        system: typeof vstup.system === 'string' ? vstup.system.slice(0, 60000) : undefined,
-        messages: vstup.messages,
+        system: [typeof vstup.system === 'string' ? vstup.system.slice(0, 60000) : '', agent?.system || ''].filter(Boolean).join('\n\n') || undefined,
+        messages: agent?.bloky?.length ? sPodklady(vstup.messages, agent.bloky) : vstup.messages,
         stream: true,
         // Automatické cachování předpony konverzace (přílohy se v dalších zprávách neplatí znovu v plné ceně)
         cache_control: { type: 'ephemeral' },
@@ -121,14 +149,14 @@ export default {
       const hlavicky = { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
       if (model !== 'claude-haiku-5-5') { telo.fallbacks = 'default'; hlavicky['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
 
-      const odpoved = await fetch('https://api.anthropic.com/v1/messages', {
+      const odpoved = await fetch((env.ANTHROPIC_URL || 'https://api.anthropic.com') + '/v1/messages', { // ANTHROPIC_URL jen pro lokální testy
         method: 'POST',
         headers: hlavicky,
         body: JSON.stringify(telo),
       });
 
       if (!odpoved.ok) {
-        if (kredity !== null) await vratKredit(env, ucet.id).catch(() => {}); // chyba API kredit nestojí
+        if (kredity !== null) await vratKredit(env, ucet.id, cena).catch(() => {}); // chyba API kredit nestojí
         let zprava = `Claude API vrátilo chybu ${odpoved.status}.`;
         try { const e = await odpoved.json(); if (e?.error?.message) zprava += ' ' + e.error.message; } catch {}
         // 401/403 z Claude API znamená problém s API klíčem serveru, ne s přihlášením uživatele
