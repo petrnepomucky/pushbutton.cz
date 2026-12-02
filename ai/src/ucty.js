@@ -62,12 +62,12 @@ export async function ucetZTokenu(req, env) {
 }
 
 // Odečte 1 kredit; vrací zbývající počet, nebo null když nejde (došly / účet není aktivní)
-export async function odectiKredit(env, id) {
-  const r = await env.DB.prepare("UPDATE ucty SET kredity = kredity - 1, pouzito = pouzito + 1, posledni = ? WHERE id = ? AND stav = 'aktivni' AND kredity > 0 RETURNING kredity").bind(Date.now(), id).first();
+export async function odectiKredit(env, id, n = 1) {
+  const r = await env.DB.prepare("UPDATE ucty SET kredity = kredity - ?1, pouzito = pouzito + 1, posledni = ?2 WHERE id = ?3 AND stav = 'aktivni' AND kredity >= ?1 RETURNING kredity").bind(n, Date.now(), id).first();
   return r ? r.kredity : null;
 }
-export async function vratKredit(env, id) {
-  await env.DB.prepare('UPDATE ucty SET kredity = kredity + 1, pouzito = MAX(pouzito - 1, 0) WHERE id = ?').bind(id).run();
+export async function vratKredit(env, id, n = 1) {
+  await env.DB.prepare('UPDATE ucty SET kredity = kredity + ?, pouzito = MAX(pouzito - 1, 0) WHERE id = ?').bind(n, id).run();
 }
 
 async function upozorniSpravce(env, u, zaklad) {

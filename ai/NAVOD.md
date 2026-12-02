@@ -17,6 +17,19 @@ Psaní názvů: aplikace/agent **PushButtON**, tvůrce a značka **PushButton**.
 - **Odpovědi bez vymyšlených jmen:** když AI nezná jméno kolegy nebo adresáta, píše obecně („kolega z provozu“, „Dobrý den,“).
 - **Zkratky:** Ctrl/⌘+Shift+O nový chat, Ctrl/⌘+K hledat v chatech.
 
+## Administrace: agenti, zdroje a vzory dokumentů
+
+Na **ai.pushbutton.cz/admin** (jen správce, přihlášení heslem aplikace; odkaz je i v Nastavení → Agenti a dokumenty).
+
+- **Agenti** – název, ikona, barva, krátký popis, **pokyny** (jak má agent pracovat), návrhy dotazů na úvodní obrazovce, model, hledání na webu (podle uživatele / vždy / nikdy), cena za dotaz v kreditech, dostupnost (jen správce / všichni přihlášení), zapnutí. Tlačítko **Vyzkoušet** otevře nový chat s agentem (`/#agent=ID`).
+- **Zdroje informací** – nahrání PDF, Word, Excel, text, CSV a obrázků (do 16 MB), vložený text nebo webová stránka (server ji načte a uloží; „Načíst znovu“ ji aktualizuje). Zdroje vkládá do dotazu **server**, uživatelé s účtem je nevidí ani nestáhnou. Odhad tokenů na dotaz ukazuje editor agenta.
+- **Vzory dokumentů** – nahrání `.docx` (i `.dotx`). Agent dostane text vzoru jako ukázku struktury a v chatu napíše dokument se značkou `[[DOKUMENT: název vzoru]]`. Uživatel ho stáhne tlačítkem **Stáhnout Word** – soubor vznikne v prohlížeči přímo ze vzoru (záhlaví, zápatí, okraje, písma, styly nadpisů, vzhled první tabulky). Značky ve vzoru: `{{OBSAH}}` (místo pro text; jinak se nahradí celé tělo), `{{NAZEV}}`, `{{DATUM}}`, `{{AUTOR}}`, `{{FUNKCE}}`, `{{FIRMA}}` (z Nastavení uživatele). **Zkušební export** stáhne vzor s ukázkovým textem.
+- **Účty** – stejná správa účtů jako v Nastavení.
+
+V chatu je vedle modelu výběr agenta. Agent je pro chat pevně daný (pro jiného agenta nový chat). U odpovědí agenta se vzory je i tlačítko **Word** (stažení libovolné odpovědi ve vzoru).
+
+Data jsou v D1 (tabulky `agenti`, `zdroje`, `zdroje_data` – worker si je vytvoří sám). Kód: `src/agenti.js` (server), `public/admin.*` (administrace), `public/dokumenty.js` (čtení Office souborů a export do Wordu podle vzoru).
+
 ## Kód
 
 - `public/index.html`, `public/app.js`, `public/app.css` – aplikace v prohlížeči; `public/markdown.js` – převod Markdownu na HTML a čtení příloh Word.
