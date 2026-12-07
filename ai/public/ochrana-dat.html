@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ochrana dat – PushButtON</title>
+<meta name="description" content="Jak PushButtON zachází s vašimi daty: chaty v prohlížeči, šifrovaný přenos, AI se na vašich datech netrénuje.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23f2c12e'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%231c1c1a'/%3E%3C/svg%3E">
+<style>
+  :root { --text: #1c1c1a; --text2: #5f5f5a; --text3: #8d8d86; --linka: #e6e6e2; --akcent: #f2c12e; --akcent2: #c99a0c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; color: var(--text); background: #fff; -webkit-font-smoothing: antialiased; }
+  main { max-width: 720px; margin: 0 auto; padding: 40px 20px 64px; }
+  .znak { display: inline-flex; align-items: center; gap: 9px; font-weight: 650; text-decoration: none; color: inherit; font-size: 16px; }
+  .znak i { width: 22px; height: 22px; border-radius: 7px; background: var(--akcent); position: relative; box-shadow: inset 0 -2px 0 var(--akcent2); }
+  .znak i::after { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--text); }
+  .znak b { color: var(--akcent2); font-weight: inherit; }
+  h1 { font-size: 30px; letter-spacing: -.02em; line-height: 1.2; margin: 28px 0 10px; }
+  .lead { font-size: 18px; color: var(--text2); margin: 0 0 28px; }
+  .body { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0 0 32px; }
+  .bod { border: 1px solid var(--linka); border-radius: 12px; padding: 14px 16px; }
+  .bod b { display: block; font-size: 15px; margin-bottom: 2px; }
+  .bod span { font-size: 14px; color: var(--text2); }
+  h2 { font-size: 19px; margin: 30px 0 8px; letter-spacing: -.01em; }
+  p, li { color: #33332f; }
+  ul { padding-left: 20px; }
+  li { margin: 4px 0; }
+  a { color: inherit; }
+  .pozn { font-size: 13.5px; color: var(--text3); border-top: 1px solid var(--linka); margin-top: 36px; padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <a class="znak" href="/"><i></i><span>PushButt<b>ON</b></span></a>
+
+  <h1>Ochrana dat</h1>
+  <p class="lead">Na vašich dotazech a dokumentech se AI netrénuje. Chaty máte uložené u sebe v prohlížeči a na naší straně se obsah dotazů neukládá.</p>
+
+  <div class="body">
+    <div class="bod"><b>Bez trénování</b><span>Podmínky Claude API zakazují společnosti Anthropic trénovat modely na vašich dotazech a odpovědích.</span></div>
+    <div class="bod"><b>Chaty jen u vás</b><span>Konverzace a přílohy se ukládají ve vašem prohlížeči, ne na našem serveru.</span></div>
+    <div class="bod"><b>Šifrovaný přenos</b><span>Veškerá komunikace probíhá přes HTTPS.</span></div>
+  </div>
+
+  <h2>Kudy vaše data jdou</h2>
+  <ul>
+    <li><b>Ve vašem prohlížeči:</b> chaty, rozepsané zprávy a přiložené soubory se ukládají do paměti prohlížeče (IndexedDB) na vašem zařízení. Smažete je smazáním chatu nebo dat webu v prohlížeči.</li>
+    <li><b>Server PushButtON (Cloudflare):</b> přes něj dotaz jen projde do Claude API. Obsah dotazů, příloh ani odpovědí server neukládá.</li>
+    <li><b>Claude API (Anthropic):</b> zpracuje dotaz a vrátí odpověď. PushButtON používá Claude API za obchodních podmínek pro firmy, ne spotřebitelskou aplikaci Claude.</li>
+  </ul>
+
+  <h2>Co platí u Anthropicu</h2>
+  <ul>
+    <li>Podle obchodních podmínek Anthropicu nesmí Anthropic trénovat modely na obsahu, který přes API pošlete, ani na odpovědích. Vstupy i výstupy zůstávají vaše.</li>
+    <li>Vstupy a výstupy API Anthropic automaticky maže do 30 dnů. Výjimkou je případ, kdy je nutné je uchovat déle kvůli vymáhání pravidel užití nebo kvůli zákonu.</li>
+    <li>Podrobnosti: <a href="https://www.anthropic.com/legal/commercial-terms" target="_blank" rel="noopener">Commercial Terms of Service</a> a <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data" target="_blank" rel="noopener">uchovávání dat API</a>.</li>
+  </ul>
+
+  <h2>Co ukládáme my</h2>
+  <ul>
+    <li><b>Účet:</b> jméno, e-mail, otisk hesla (heslo samotné neukládáme), počet kreditů a objednávky kreditů.</li>
+    <li><b>Vlastní API klíč</b> (pokud ho zadáte) zůstává jen ve vašem prohlížeči a po odhlášení se smaže. Server ho používá jen pro váš dotaz a nikam ho neukládá.</li>
+    <li><b>Předpisy z e-Sbírky</b> a podklady agentů jsou veřejné nebo je vkládá správce. Nejsou to vaše data.</li>
+  </ul>
+
+  <h2>Doporučení</h2>
+  <p>Do jakékoli AI je dobré neposílat víc osobních údajů, než úkol potřebuje. U dokumentů s rodnými čísly, čísly účtů nebo zdravotními údaji je raději předem začerněte nebo nahraďte zástupným textem.</p>
+
+  <p class="pozn">Poslední aktualizace: 7. 12. 2026. Účet a údaje s ním spojené na požádání smažeme.</p>
+</main>
+</body>
+</html>
