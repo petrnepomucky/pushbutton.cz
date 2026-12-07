@@ -56,6 +56,10 @@
   let vybranyAgent = LS.get('pb_agent', '') || '';
   const agentChatu = (u) => (u ? u.agent || '' : vybranyAgent);
   const agentPodle = (id) => (id ? agenti.find((a) => a.id === id) || null : null);
+
+  // veřejné zakázky: výběr na úvodní obrazovce (klíče odpovídají src/legislativa.js)
+  let vzVyber = LS.get('pb_vz', null); if (!vzVyber || typeof vzVyber !== 'object') vzVyber = { druh: 'stavba', rezim: '', dokument: '' };
+  const ulozVz = () => LS.set('pb_vz', vzVyber);
   let prilohy = [];        // čekající přílohy (uložené i v IndexedDB, aby přežily přechod jinam)
   let bezi = null;         // { u, odp, ctrl }
 
@@ -87,6 +91,31 @@
     check: I('<path d="m5 12 5 5 9-10"/>', 16),
     chev: I('<path d="m9 6 6 6-6 6"/>', 14),
   };
+  const IV = (d) => I(d, 26);
+  const VZ = {
+    druhy: [
+      ['stavba', 'Stavební práce', IV('<path d="M3 21h18M5 21V10l7-5 7 5v11"/><path d="M9 21v-6h6v6"/>')],
+      ['dodavky', 'Dodávky', IV('<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7M12 11v10"/>')],
+      ['sluzby', 'Služby', IV('<path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>')],
+    ],
+    rezimy: [['vzmr', 'Malého rozsahu'], ['podlimit', 'Podlimitní'], ['nadlimit', 'Nadlimitní'], ['', 'Zatím nevím']],
+    dokumenty: [
+      ['zd', 'Zadávací dokumentace', 'celé zadání zakázky', IV('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 12h8M8 16h8"/>')],
+      ['vyzva', 'Výzva k podání nabídek', 'VZMR, zjednodušené řízení', IV('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>')],
+      ['ts', 'Technická specifikace', 'parametry, normy, rovnocennost', IV('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/>')],
+      ['soupis', 'Soupis prací a výkaz výměr', 'položky k ocenění', IV('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/>')],
+      ['phz', 'Předpokládaná hodnota', 'stanovení a režim zakázky', IV('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11v6M8 15h2M12 15h2"/>')],
+      ['kval', 'Kvalifikace', 'způsobilost, reference, prohlášení', IV('<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/>')],
+      ['hodnoceni', 'Hodnoticí kritéria', 'cena, kvalita, váhy', IV('<path d="M12 3v18M5 7h14M5 7l-3 7a3 3 0 0 0 6 0zM19 7l-3 7a3 3 0 0 0 6 0z"/>')],
+      ['smlouva', 'Návrh smlouvy', 'o dílo, kupní, o službách', IV('<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 17c1.5-2 2.5-2 3.5 0s2 2 3.5-1"/>')],
+      ['zprava', 'Zpráva o hodnocení', 'posouzení, výběr dodavatele', IV('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>')],
+      ['vysvetleni', 'Vysvětlení ZD', 'odpověď na dotaz dodavatele', IV('<path d="M21 12a8 8 0 0 1-11.8 7L3 21l2-6.2A8 8 0 1 1 21 12z"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6M12 16.5v.01"/>')],
+      ['zruseni', 'Zrušení řízení', 'důvod a odůvodnění', IV('<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>')],
+      ['namitky', 'Rozhodnutí o námitkách', 'vypořádání námitek', IV('<path d="M12 3v3M5 21h14M7 21l1-4h8l1 4M12 6l-6 3 2 5h8l2-5z"/>')],
+    ],
+  };
+  const vzDok = (k) => VZ.dokumenty.find((d) => d[0] === k);
+  const vzPopis = (v) => (v && vzDok(v.dokument) ? [vzDok(v.dokument)[1], (VZ.druhy.find((d) => d[0] === v.druh) || [])[1], (VZ.rezimy.find((r) => r[0] === v.rezim && r[0]) || [])[1]].filter(Boolean).join(' · ') : '');
   const znak = (pod) => `<span class="znak-tl" aria-hidden="true"></span><span class="znak-txt">PushButt<b>ON</b>${pod ? `<small>${pod}</small>` : ''}</span>`;
 
   // ───────── kostra stránky ─────────
@@ -128,6 +157,7 @@
             <button class="ikona jen-mobil" id="btnBok" title="Chaty">${IK.menu}</button>
             <h1 id="titul">Nový chat</h1>
             <span class="stav-agent" id="stavAgent"></span>
+            <span class="stav-agent" id="stavVz"></span>
             <span class="stav" id="stavSync"></span>
           </header>
           <div class="zpravy" id="zpravy"><div class="sloupec" id="sloupec"></div></div>
@@ -550,7 +580,32 @@
       <div class="navrhy">${navrhy.map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
     }
     return `<div class="uvod"><h2>Dobrý den${N.jmeno && prihlasen() ? ', ' + esc(N.jmeno.split(' ')[0]) : ''}.</h2><p>Na co se chcete zeptat? Můžete přiložit PDF, Word, Excel i fotky.</p>
-      <div class="navrhy">${['Shrň mi přiložený dokument', 'Pomoz mi napsat e-mail dodavateli', 'Vysvětli rozdíl mezi revizí a kontrolou'].map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>`;
+      <div class="navrhy">${['Shrň mi přiložený dokument', 'Pomoz mi napsat e-mail dodavateli', 'Vysvětli rozdíl mezi revizí a kontrolou'].map((t) => `<button class="navrh" data-text="${esc(t)}">${esc(t)}</button>`).join('')}</div></div>
+      ${vzPanelHtml()}`;
+  }
+  function vzPanelHtml() {
+    const v = vzVyber, d = vzDok(v.dokument);
+    const dlazdice = VZ.dokumenty.map(([k, nazev, pod, ik]) => `<button class="vz-dok${v.dokument === k ? ' vybrano' : ''}" data-vz-dok="${k}" data-hledat="${esc(bezDiak(nazev + ' ' + pod))}" aria-pressed="${v.dokument === k}">${ik}<b>${esc(nazev)}</b><small>${esc(pod)}</small></button>`).join('');
+    return `<section class="vz" aria-label="Veřejné zakázky">
+      <div class="vz-hlava"><h3>Veřejné zakázky</h3><span>Dokument podle aktuálního znění zákona č. 134/2016 Sb. a prováděcích předpisů z e-Sbírky</span></div>
+      <div class="vz-radek">
+        <div class="vz-seg" role="group" aria-label="Druh zakázky">${VZ.druhy.map(([k, n, ik]) => `<button class="${v.druh === k ? 'vybrano' : ''}" data-vz-druh="${k}" aria-pressed="${v.druh === k}">${ik}<span>${n}</span></button>`).join('')}</div>
+        <div class="vz-seg mala" role="group" aria-label="Režim zakázky">${VZ.rezimy.map(([k, n]) => `<button class="${v.rezim === k ? 'vybrano' : ''}" data-vz-rezim="${k}" aria-pressed="${v.rezim === k}"><span>${n}</span></button>`).join('')}</div>
+      </div>
+      <div class="vz-hledat">${IK.search}<input type="search" id="vzHledat" placeholder="Jaký dokument připravujete? Např. smlouva, kvalifikace, výkaz…"></div>
+      <div class="vz-mrizka" id="vzMrizka">${dlazdice}</div>
+      <p class="vz-prazdne skryt" id="vzPrazdne">Takový dokument zatím v nabídce není – napište, co potřebujete, rovnou do chatu.</p>
+      ${d ? `<div class="vz-vybrano">${IK.check}<span><b>${esc(vzPopis(v))}</b> – popište zakázku níže (předmět, místo, termín, předpokládaná hodnota, zvláštní požadavky). Můžete přiložit projekt nebo rozpočet.</span><button class="ikona mala" data-vz-zrusit title="Zrušit výběr">${IK.x}</button></div>` : ''}
+    </section>`;
+  }
+  const bezDiak = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  function vzPlaceholder() {
+    const d = !aktivni && vzDok(vzVyber.dokument);
+    const ta = $('#dotaz'); if (!ta) return;
+    ta.placeholder = d ? `${d[1]} – popište zakázku…` : 'Napište zprávu…';
+    const st = $('#stavVz'); if (!st) return;
+    const v = aktivni ? aktivni.vz : (vzDok(vzVyber.dokument) ? vzVyber : null);
+    st.innerHTML = v ? `<span class="vz-stitek" title="Veřejná zakázka – předpisy z e-Sbírky">§</span><span>${esc(vzPopis(v))}</span>` : '';
   }
   function vykresliKonverzaci(dolu) {
     vykresliTitul();
@@ -558,6 +613,7 @@
     const blizkoDna = obal.scrollHeight - obal.scrollTop - obal.clientHeight < 80;
     el.innerHTML = aktivni && aktivni.zpravy.length ? aktivni.zpravy.map((z, i) => zpravaHtml(aktivni, z, i)).join('') : uvodHtml();
     if (dolu || blizkoDna) obal.scrollTop = obal.scrollHeight;
+    vzPlaceholder();
     nastavOdesilani();
   }
   let ramec = 0;
@@ -573,6 +629,16 @@
     });
   }
   $('#sloupec').addEventListener('click', async (e) => {
+    const vzb = e.target.closest('[data-vz-dok],[data-vz-druh],[data-vz-rezim],[data-vz-zrusit]');
+    if (vzb) {
+      if (vzb.dataset.vzDok) vzVyber.dokument = vzVyber.dokument === vzb.dataset.vzDok ? '' : vzb.dataset.vzDok;
+      else if (vzb.dataset.vzDruh) vzVyber.druh = vzb.dataset.vzDruh;
+      else if (vzb.dataset.vzRezim !== undefined) vzVyber.rezim = vzb.dataset.vzRezim;
+      else vzVyber.dokument = '';
+      ulozVz(); vykresliKonverzaci();
+      if (vzVyber.dokument && vzb.dataset.vzDok) $('#dotaz').focus();
+      return;
+    }
     const n = e.target.closest('.navrh'); if (n) { $('#dotaz').value = n.dataset.text; autoVyska(); $('#dotaz').focus(); return; }
     const b = e.target.closest('[data-akce]'); if (!b || !aktivni) return;
     if (b.dataset.akce === 'kod') { const t = b.parentElement.querySelector('pre')?.textContent || ''; return kopirujText(t); }
@@ -589,6 +655,13 @@
     if (b.dataset.akce === 'kopirovat') { const t = rozeber(z).telo; kopirujText(t, mdHtml(t)); }
     else if (b.dataset.akce === 'znovu') znovu(aktivni);
     else if (b.dataset.akce === 'word') nabidniVzory(b, aktivni, z);
+  });
+  $('#sloupec').addEventListener('input', (e) => {
+    if (e.target.id !== 'vzHledat') return;
+    const q = bezDiak(e.target.value).split(/\s+/).filter(Boolean);
+    let n = 0;
+    for (const b of document.querySelectorAll('#vzMrizka .vz-dok')) { const ok = q.every((w) => b.dataset.hledat.includes(w)); b.classList.toggle('skryt', !ok); if (ok) n++; }
+    $('#vzPrazdne').classList.toggle('skryt', n > 0);
   });
   $('#sloupec').addEventListener('submit', (e) => {
     const f = e.target.closest('.uprava'); if (!f || !aktivni) return;
@@ -689,6 +762,7 @@
       const k = LS.get(KONCEPT, {}); delete k.nova; LS.set(KONCEPT, k);
       aktivni = { id: noveId(), nazev: (text || prilohy[0]?.nazev || 'Nový chat').replace(/\s+/g, ' ').slice(0, 60), vytvoreno: Date.now(), upraveno: Date.now(), zpravy: [] };
       if (vybranyAgent && agentPodle(vybranyAgent)) aktivni.agent = vybranyAgent;
+      if (vzDok(vzVyber.dokument)) { aktivni.vz = { druh: vzVyber.druh, dokument: vzVyber.dokument, rezim: vzVyber.rezim }; vzVyber.dokument = ''; ulozVz(); }
       ulohy.push(aktivni);
     } else { const k = LS.get(KONCEPT, {}); delete k[aktivni.id]; LS.set(KONCEPT, k); }
     const u = aktivni;
@@ -706,6 +780,7 @@
     const telo = { model: N.model, system: systemovyPokyn(), messages: zpravyProApi(u.zpravy.slice(0, -1)), max_tokens: N.premysleni ? 32000 : 16000, premysleni: !!N.premysleni };
     if (webZapnuty(u)) telo.web = { max_uses: 5 };
     if (u.agent) telo.agent = u.agent;
+    if (u.vz) telo.vz = u.vz;
     if (JSON.stringify(telo).length > 28 * 1048576) {
       u.zpravy.pop(); odp.bezi = false;
       toast('Přílohy v tomto chatu jsou dohromady větší než 28 MB – založte nový chat'); vykresliKonverzaci(); return;

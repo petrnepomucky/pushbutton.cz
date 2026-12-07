@@ -4,6 +4,7 @@
 
 import { obsluzUcty, ucetZTokenu, odectiKredit, vratKredit } from './ucty.js';
 import { obsluzAgenty, podkladyAgenta } from './agenti.js';
+import { obsluzLegislativu, balicekVz, aktualizuj, KREDITY_VZ } from './legislativa.js';
 
 const MODELY = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const VYCHOZI_MODEL = 'claude-sonnet-5-5';
@@ -60,6 +61,10 @@ export default {
     const agenti = await obsluzAgenty(req, env, { jeSpravce: () => overHeslo(req, env), ucetZTokenu });
     if (agenti) return agenti;
 
+    // Legislativa k veřejným zakázkám z e-Sbírky – stav a ruční obnovení (správce)
+    const leg = await obsluzLegislativu(req, env, { jeSpravce: () => overHeslo(req, env) });
+    if (leg) return leg;
+
     if (url.pathname === '/api/prihlaseni' && req.method === 'POST') {
       if (!env.APP_HESLO || !env.ANTHROPIC_API_KEY) {
         return json({ chyba: 'Server není nastavený: chybí ANTHROPIC_API_KEY nebo APP_HESLO.' }, 500);
@@ -98,6 +103,15 @@ export default {
           if (agent.agent.web === 'vypnuto') vstup.web = null;
         }
       }
+      // Veřejné zakázky: aktuální znění předpisů z e-Sbírky podle druhu zakázky a typu dokumentu
+      let vz = null;
+      if (vstup.vz && typeof vstup.vz === 'object' && vstup.ucel !== 'nazev') {
+        const prvni = vstup.messages.find((m) => m && m.role === 'user');
+        const dotaz = typeof prvni?.content === 'string' ? prvni.content : (prvni?.content || []).filter((b) => b?.type === 'text').map((b) => b.text).join(' ');
+        vz = await balicekVz(env, { druh: String(vstup.vz.druh || ''), dokument: String(vstup.vz.dokument || ''), rezim: String(vstup.vz.rezim || '') }, dotaz.slice(0, 4000));
+        // první použití: legislativa se ještě nestáhla – stáhne se na pozadí
+        if (vz?.chybi?.length) ctx.waitUntil(aktualizuj(env, 25000).catch(() => {}));
+      }
       // Pojmenování chatu je drobnost – nestojí kredit, ale je omezené na krátký vstup i výstup
       const jenNazev = vstup.ucel === 'nazev';
       if (jenNazev) {
@@ -111,16 +125,18 @@ export default {
 
       let kredity = null, cena = 1;
       if (ucet && !jenNazev) {
-        cena = agent?.agent?.kredity || 1;
+        cena = Math.max(agent?.agent?.kredity || 1, vz?.bloky?.length ? KREDITY_VZ : 1);
         kredity = await odectiKredit(env, ucet.id, cena);
         if (kredity === null) return json({ chyba: cena > 1 ? `Na dotaz tomuto agentovi potřebujete ${cena} kredity. O dobití požádejte správce.` : 'Došly vám kredity. O dobití požádejte správce.', kredity: ucet.kredity }, 402);
       }
 
+      const podklady = [...(vz?.bloky || []), ...(agent?.bloky || [])];
+      if (vz?.bloky?.length && !agent?.bloky?.length) podklady.push({ type: 'text', text: '— Konec podkladů (předpisy z e-Sbírky). Níže následuje zpráva uživatele. —' });
       const telo = {
         model,
         max_tokens: Math.min(Number(vstup.max_tokens) || 8000, strop),
-        system: [typeof vstup.system === 'string' ? vstup.system.slice(0, 60000) : '', agent?.system || ''].filter(Boolean).join('\n\n') || undefined,
-        messages: agent?.bloky?.length ? sPodklady(vstup.messages, agent.bloky) : vstup.messages,
+        system: [typeof vstup.system === 'string' ? vstup.system.slice(0, 60000) : '', agent?.system || '', vz?.system || ''].filter(Boolean).join('\n\n') || undefined,
+        messages: podklady.length ? sPodklady(vstup.messages, podklady) : vstup.messages,
         stream: true,
         // Automatické cachování předpony konverzace (přílohy se v dalších zprávách neplatí znovu v plné ceně)
         cache_control: { type: 'ephemeral' },
@@ -196,5 +212,10 @@ export default {
 
     if (url.pathname.startsWith('/api/')) return json({ chyba: 'Neznámá adresa.' }, 404);
     return env.ASSETS.fetch(req);
+  },
+
+  // Cron (wrangler.jsonc → triggers): ověření nových znění předpisů v e-Sbírce a jejich postupné stažení
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(aktualizuj(env, 25000));
   },
 };
