@@ -3,6 +3,7 @@
   // Tajné hodnoty se NEZAPISUJÍ sem, ale v Cloudflare → Settings → Variables and Secrets:
   //   ANTHROPIC_API_KEY  … API klíč z platform.claude.com
   //   APP_HESLO          … heslo pro vstup na stránku
+  //   ESBIRKA_KLIC       … (nepovinné) API klíč e-Sbírky od MV – bez něj se čte veřejná cache e-Sbírky
   "name": "ai-pushbutton-cz",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",
@@ -25,5 +26,7 @@
     "ODESILATEL": "ucty@posta.pushbutton.cz",
     "ZAKLAD_URL": "https://ai.pushbutton.cz"
   },
+  // Legislativa k veřejným zakázkám: ověření nových znění v e-Sbírce a postupné stažení (src/legislativa.js)
+  "triggers": { "crons": ["*/30 * * * *"] },
   "observability": { "enabled": true }
 }

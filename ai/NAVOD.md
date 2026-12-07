@@ -30,11 +30,24 @@ V chatu je vedle modelu výběr agenta. Agent je pro chat pevně daný (pro jin�
 
 Data jsou v D1 (tabulky `agenti`, `zdroje`, `zdroje_data` – worker si je vytvoří sám). Kód: `src/agenti.js` (server), `public/admin.*` (administrace), `public/dokumenty.js` (čtení Office souborů a export do Wordu podle vzoru).
 
+## Veřejné zakázky (legislativa z e-Sbírky)
+
+Na úvodní obrazovce chatu je panel **Veřejné zakázky**: druh zakázky (stavební práce / dodávky / služby), režim (malého rozsahu / podlimitní / nadlimitní / zatím nevím), vyhledávání a dlaždice s typem dokumentu (zadávací dokumentace, výzva, technická specifikace, soupis prací, předpokládaná hodnota, kvalifikace, hodnoticí kritéria, návrh smlouvy, zpráva o hodnocení, vysvětlení ZD, zrušení řízení, rozhodnutí o námitkách). Výběr platí pro nový chat a zobrazí se v liště nahoře.
+
+- Server (`src/legislativa.js`) k dotazu přidá **aktuální znění** předpisů z e-Sbírky: vybraná ustanovení zákona č. 134/2016 Sb. podle typu dokumentu a režimu, nařízení vlády č. 172/2016 Sb. (limity), u staveb vyhlášku č. 169/2016 Sb., podle dokumentu vyhlášky č. 345/2023 Sb. a 260/2016 Sb., u smluv příslušnou část občanského zákoníku. K tomu pokyny a osnovu dokumentu.
+- Předpisy se ukládají do D1 (tabulky `leg_predpisy`, `leg_data`, `leg_zamek` – vytvoří se samy). **Cron každých 30 minut** (`triggers` ve `wrangler.jsonc`) jednou za ~20 hodin ověří, zda nevyšlo nové znění, a stáhne ho po stránkách.
+- **Bez API klíče** se čte veřejná cache portálu e-Sbírky. **Až MV pošle klíč**, přidejte ho v Cloudflare → `ai-pushbutton-cz` → Settings → Variables and Secrets jako Secret **`ESBIRKA_KLIC`**. Nic dalšího se neupravuje; při výpadku API se automaticky použije cache.
+- Stav a ruční obnovení: `GET /api/admin/legislativa` (hlavička `x-heslo`), `POST` totéž = ověřit a stáhnout nová znění, `POST {"vse":true}` = stáhnout vše znovu.
+- Dotaz s legislativou stojí účty s kredity **2 kredity** (`KREDITY_VZ` v `src/legislativa.js`), protože vkládá desítky tisíc tokenů předpisů. Díky cachování se v dalších zprávách téhož chatu platí podstatně méně.
+- **Normy ČSN** nejsou volně k dispozici: AI je cituje jen číslem s doložkou „nebo rovnocenné“ a upozorní na ověření. Normy, na které máte licenci, můžete přidat jako zdroj agenta v /admin.
+- Doplnění dalšího předpisu nebo dokumentu: katalog `PREDPISY` a `DOKUMENTY` v `src/legislativa.js`, dlaždice v `VZ.dokumenty` v `public/app.js` (stejné klíče).
+
 ## Kód
 
 - `public/index.html`, `public/app.js`, `public/app.css` – aplikace v prohlížeči; `public/markdown.js` – převod Markdownu na HTML a čtení příloh Word.
 - `src/worker.js` – server na Cloudflaru: drží API klíč a heslo, přeposílá dotazy do Claude API.
 - `src/ucty.js` – účty s kredity a schvalování.
+- `src/legislativa.js` – předpisy k veřejným zakázkám z e-Sbírky (stahování, výběr ustanovení, pokyny).
 - `wrangler.jsonc` – konfigurace workeru `ai-pushbutton-cz` s doménou `ai.pushbutton.cz`.
 
 Soubory se upravují přímo tady, nic se nikam nekopíruje. Předchozí verze jsou ve složce `archiv/`.

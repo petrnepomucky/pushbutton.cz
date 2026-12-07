@@ -290,3 +290,40 @@ select.agent-vyber { font-weight: 550; color: var(--text); max-width: 190px; }
 .menu-vzory button span { display: flex; flex-direction: column; min-width: 0; }
 .menu-vzory b { font-weight: 600; color: var(--text); font-size: 14px; }
 .menu-vzory small { font-size: 12px; color: var(--text3); }
+
+/* ── veřejné zakázky (úvodní obrazovka) ── */
+.vz { margin: 34px 0 24px; text-align: left; border: 1px solid var(--linka); border-radius: 14px; padding: 18px; background: var(--bg); box-shadow: var(--stin); }
+.vz-hlava { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.vz-hlava h3 { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.vz-hlava h3::before { content: "§"; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 7px; background: var(--akcent); box-shadow: inset 0 -2px 0 var(--akcent2); font-size: 13px; vertical-align: 2px; }
+.vz-hlava span { font-size: 12.5px; color: var(--text3); }
+.vz-radek { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.vz-seg { display: inline-flex; background: var(--bg2); border: 1px solid var(--linka); border-radius: 10px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.vz-seg button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; border-radius: 7px; padding: 6px 11px; font-size: 13.5px; color: var(--text2); }
+.vz-seg button svg { width: 18px; height: 18px; }
+.vz-seg button:hover { color: var(--text); }
+.vz-seg button.vybrano { background: var(--bg); color: var(--text); font-weight: 550; box-shadow: 0 1px 2px rgba(20, 20, 15, .1); }
+.vz-seg.mala button { font-size: 12.5px; padding: 6px 10px; }
+.vz-hledat { display: flex; align-items: center; gap: 8px; border: 1px solid var(--linka); border-radius: 10px; padding: 0 11px; margin-bottom: 12px; color: var(--text3); background: var(--bg); }
+.vz-hledat:focus-within { border-color: var(--linka2); }
+.vz-hledat input { flex: 1; border: 0; outline: 0; background: none; padding: 9px 0; font-size: 14px; color: var(--text); }
+.vz-mrizka { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.vz-dok { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; text-align: left; border: 1px solid var(--linka); background: var(--bg); border-radius: 11px; padding: 12px; min-height: 104px; transition: border-color .12s, background .12s; }
+.vz-dok svg { color: var(--text2); margin-bottom: 6px; }
+.vz-dok b { font-size: 13.5px; font-weight: 600; line-height: 1.3; }
+.vz-dok small { font-size: 12px; color: var(--text3); line-height: 1.35; }
+.vz-dok:hover { border-color: var(--linka2); background: var(--bg2); }
+.vz-dok.vybrano { border-color: var(--akcent2); background: #fdf6dd; box-shadow: inset 0 0 0 1px var(--akcent2); }
+.vz-dok.vybrano svg { color: var(--akcent2); }
+.vz-prazdne { font-size: 13px; color: var(--text3); margin: 6px 2px 0; }
+.vz-vybrano { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: #fdf6dd; border: 1px solid #f1dc93; font-size: 13.5px; color: var(--text); }
+.vz-vybrano > svg { color: var(--akcent2); flex: none; margin-top: 2px; }
+.vz-vybrano span { flex: 1; }
+.vz-stitek { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; background: var(--akcent); font-size: 11.5px; font-weight: 700; color: #1c1c1a; flex: none; }
+.uvod:has(+ .vz) { padding-top: 6vh; }
+@media (max-width: 700px) {
+  .vz { padding: 14px; margin-top: 24px; }
+  .vz-mrizka { grid-template-columns: repeat(2, 1fr); }
+  .vz-dok { min-height: 92px; padding: 10px; }
+  .vz-seg button span { font-size: 12.5px; }
+}
