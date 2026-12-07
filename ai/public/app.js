@@ -211,9 +211,10 @@
         <h3>Osobní pokyny</h3>
         <p class="drobne">Co má PushButtON vědět o vás a jak má odpovídat. Platí pro všechny chaty.</p>
         <textarea id="nPokyny" rows="4" placeholder="Např. Odpovídej stručně, výčty dávej do tabulek, u norem uváděj číslo ČSN."></textarea>
-        <div id="sekceUcet" class="skryt"><h3>Účet</h3><p class="drobne" id="infoUcet"></p></div>
+        <div id="sekceUcet" class="skryt"><h3>Účet</h3><p class="drobne" id="infoUcet"></p>
+          <div class="nakup" id="nakup"></div></div>
         <div id="sekceAdmin" class="skryt"><h3>Agenti a dokumenty</h3><p class="drobne">Agenty, jejich zdroje informací a vzorové dokumenty pro výstup do Wordu nastavíte v administraci.</p><div class="radek"><a class="tl" href="/admin" target="_blank" rel="noopener">${IK.ext}<span>Otevřít administraci</span></a></div></div>
-        <div id="sekceUcty" class="skryt"><h3>Účty</h3><p class="drobne" id="infoUcty"></p><div class="ucty" id="seznamUcty"></div></div>
+        <div id="sekceUcty" class="skryt"><h3>Účty</h3><div class="objednavky" id="seznamObjednavek"></div><p class="drobne" id="infoUcty"></p><div class="ucty" id="seznamUcty"></div></div>
         <h3>Chaty a záloha</h3>
         <p class="drobne" id="stavSyncDetail"></p>
         <div class="radek"><button class="tl" id="btnZaloha">Stáhnout zálohu</button><button class="tl" id="btnObnova">Obnovit ze zálohy</button><input type="file" id="souborZaloha" accept=".json" hidden></div>
@@ -804,7 +805,7 @@
       if (odp.premysleniOd && !odp.premysleniDo) odp.premysleniDo = Date.now();
     } catch (e) {
       if (e.status === 401) { odhlasit(); }
-      if (e.status === 402) toast('Došly vám kredity');
+      if (e.status === 402) toast('Došly vám kredity – dokoupíte je v Nastavení');
       odp.chyba = e.name === 'AbortError' ? (odp.text ? 'Zastaveno.' : 'Zastaveno před odpovědí.') : e.message;
     }
     odp.bezi = false; bezi = null; u.upraveno = Date.now();
@@ -1054,7 +1055,8 @@
     if (jeUcet) { $('#infoUcet').textContent = `${ucet.jmeno} · ${ucet.email} · ${ucet.kredity} ${tvar(ucet.kredity, 'kredit', 'kredity', 'kreditů')} (1 kredit = 1 dotaz). Chaty zůstávají jen v tomto prohlížeči.`; nactiUcet().then(() => { if (ucet) $('#infoUcet').textContent = `${ucet.jmeno} · ${ucet.email} · ${ucet.kredity} ${tvar(ucet.kredity, 'kredit', 'kredity', 'kreditů')} (1 kredit = 1 dotaz). Chaty zůstávají jen v tomto prohlížeči.`; }); }
     $('#sekceUcty').classList.toggle('skryt', !heslo);
     $('#sekceAdmin').classList.toggle('skryt', !heslo);
-    if (heslo) nactiUcty();
+    if (heslo) { nactiUcty(); nactiObjednavky(); }
+    if (jeUcet) nactiNakup();
     vykresliStavSync();
     $('#clonaNast').classList.remove('skryt');
   }
@@ -1066,6 +1068,82 @@
     ulozN(); $('#clonaNast').classList.add('skryt'); toast('Nastavení uloženo'); vykresliKonverzaci();
   });
   $('#btnOdhlasit').addEventListener('click', () => { $('#clonaNast').classList.add('skryt'); if (heslo || token) { odhlasit(); omezModely(); toast('Odhlášeno'); } chciHeslo(); });
+
+  // ───────── dokoupení kreditů (QR platba) ─────────
+  const kc = (n) => Number(n).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' Kč';
+  let qrKnihovna = null;
+  function nactiQr() {
+    if (!qrKnihovna) qrKnihovna = new Promise((ok, chyba) => {
+      const sc = document.createElement('script');
+      sc.src = '/qrcode.js'; // qrcode-generator 1.4.4 (MIT, Kazuhiko Arase)
+      sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrKnihovna = null; chyba(new Error('QR kód se nepodařilo načíst')); };
+      document.head.appendChild(sc);
+    });
+    return qrKnihovna;
+  }
+  async function qrSvg(text) {
+    const q = (await nactiQr())(0, 'M'); q.addData(text); q.make();
+    return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+  }
+  let nakupData = null;
+  async function nactiNakup() {
+    const el = $('#nakup'); if (!el) return;
+    if (!nakupData) el.innerHTML = '<p class="drobne">Načítám…</p>';
+    try { nakupData = await apiUcet('/kredity'); vykresliNakup(); }
+    catch (e) { el.innerHTML = `<p class="drobne">Nákup kreditů se nepodařilo načíst: ${esc(e.message)}</p>`; }
+  }
+  function vykresliNakup() {
+    const el = $('#nakup'), d = nakupData; if (!el || !d) return;
+    if (typeof d.kredity === 'number' && ucet) { ucet.kredity = d.kredity; LS.set('pb_ucet', ucet); vykresliKredity(); }
+    const ceka = d.objednavky.filter((o) => o.stav === 'ceka');
+    const hotove = d.objednavky.filter((o) => o.stav !== 'ceka').slice(0, 5);
+    el.innerHTML = `<h4>Dokoupit kredity</h4>
+      ${d.zapnuto ? `<p class="drobne">Cena pokrývá jen provoz AI (${kc(d.cena)} za kredit). Zaplatíte převodem přes QR kód, kredity připíšeme po přijetí platby, obvykle do jednoho pracovního dne.</p>
+      <div class="balicky">${d.balicky.map((b) => `<button class="balicek" data-koupit="${b.kredity}"><b>${b.kredity}</b><span>kreditů</span><small>${kc(b.castka)}</small></button>`).join('')}</div>` : '<p class="drobne">Nákup kreditů zatím není zapnutý. O dobití požádejte správce.</p>'}
+      ${ceka.map((o) => `<div class="platba" data-obj="${o.id}">
+        <div class="platba-qr" data-qr="${esc(o.platba?.qr || '')}"></div>
+        <dl><dt>Kredity</dt><dd>${o.kredity}</dd><dt>Částka</dt><dd><b>${kc(o.castka)}</b></dd><dt>Účet</dt><dd>${esc(o.platba?.ucet || '')}</dd>
+          <dt>Variabilní symbol</dt><dd><b>${o.platba?.vs ?? ''}</b></dd><dt>Zpráva</dt><dd>${esc(o.platba?.zprava || '')}</dd></dl>
+        <div class="radek">${o.nahlaseno ? '<span class="drobne">Platbu jste oznámili – kredity připíšeme, jakmile dorazí na účet.</span>'
+          : `<button class="tl hlavni-tl" data-zaplaceno="${o.id}">Zaplatil(a) jsem</button><button class="tl" data-zrusit-obj="${o.id}">Zrušit</button>`}</div></div>`).join('')}
+      ${hotove.length ? `<div class="drobne historie">${hotove.map((o) => `${new Date(o.vytvoreno).toLocaleDateString('cs-CZ')} · ${o.kredity} kreditů · ${kc(o.castka)} · ${o.stav === 'zaplaceno' ? 'připsáno' : 'zrušeno'}`).join('<br>')}</div>` : ''}`;
+    for (const q of el.querySelectorAll('[data-qr]')) if (q.dataset.qr) qrSvg(q.dataset.qr).then((svg) => { q.innerHTML = svg; }).catch(() => { q.innerHTML = '<p class="drobne">QR kód se nenačetl – zadejte platbu ručně podle údajů.</p>'; });
+  }
+  $('#nakup').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-koupit],[data-zaplaceno],[data-zrusit-obj]'); if (!b) return;
+    b.disabled = true;
+    try {
+      if (b.dataset.koupit) { const d = await apiUcet('/kredity', { kredity: +b.dataset.koupit }); nakupData.objednavky = d.objednavky; }
+      else if (b.dataset.zaplaceno) { const d = await apiUcet('/kredity/zaplaceno', { id: b.dataset.zaplaceno }); nakupData.objednavky = d.objednavky; toast('Děkujeme – kredity připíšeme po přijetí platby'); }
+      else { if (!confirm('Zrušit tuto objednávku?')) { b.disabled = false; return; } const d = await apiUcet('/kredity/zrusit', { id: b.dataset.zrusitObj }); nakupData.objednavky = d.objednavky; }
+      vykresliNakup();
+    } catch (err) { toast(err.message); b.disabled = false; }
+  });
+
+  // objednávky kreditů pro správce
+  async function nactiObjednavky() {
+    const el = $('#seznamObjednavek'); if (!el) return;
+    try {
+      const r = await fetch('/api/admin/objednavky', { headers: { 'x-heslo': heslo } });
+      const d = await r.json(); if (!r.ok) throw new Error(d.chyba || `chyba ${r.status}`);
+      const ceka = d.objednavky.filter((o) => o.stav === 'ceka');
+      el.innerHTML = ceka.length ? `<p class="drobne"><b>Objednávky kreditů čekající na platbu</b> (účet ${esc(d.ucet)}):</p>` + ceka.map((o) => `<div class="ucet-radek ceka">
+        <div class="ucet-info"><b>${esc(o.jmeno || '—')}</b> <span class="drobne">${esc(o.email || '')}</span>
+          <div class="drobne">${o.kredity} kreditů · ${kc(o.castka)} · VS ${o.vs} · ${o.nahlaseno ? 'uživatel oznámil zaplacení' : 'zatím neoznámeno'}</div></div>
+        <div class="ucet-akce"><button class="tl hlavni-tl" data-oa="pripsat" data-id="${o.id}">Platba přišla</button><button class="tl" data-oa="zrusit" data-id="${o.id}">Zrušit</button></div></div>`).join('') : '';
+    } catch (e) { el.innerHTML = `<p class="drobne">Objednávky se nepodařilo načíst: ${esc(e.message)}</p>`; }
+  }
+  $('#seznamObjednavek').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-oa]'); if (!b) return;
+    if (b.dataset.oa === 'pripsat' && !confirm('Opravdu platba s tímto VS dorazila na účet? Kredity se připíšou.')) return;
+    b.disabled = true;
+    try {
+      const r = await fetch('/api/admin/objednavky', { method: 'POST', headers: { 'content-type': 'application/json', 'x-heslo': heslo }, body: JSON.stringify({ id: b.dataset.id, akce: b.dataset.oa }) });
+      if (!r.ok) { let m = `chyba ${r.status}`; try { m = (await r.json()).chyba || m; } catch {} throw new Error(m); }
+      toast(b.dataset.oa === 'pripsat' ? 'Kredity připsány' : 'Objednávka zrušena');
+    } catch (err) { toast('Nepodařilo se: ' + err.message); }
+    nactiObjednavky(); nactiUcty();
+  });
 
   // ───────── správa účtů (jen správce) ─────────
   const STAV_UCTU = { ceka: 'čeká na schválení', aktivni: 'aktivní', zamitnuto: 'zamítnutý', blokovano: 'zablokovaný' };

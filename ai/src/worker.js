@@ -4,6 +4,7 @@
 
 import { obsluzUcty, ucetZTokenu, odectiKredit, vratKredit } from './ucty.js';
 import { obsluzAgenty, podkladyAgenta } from './agenti.js';
+import { obsluzPlatby } from './platby.js';
 import { obsluzLegislativu, balicekVz, aktualizuj, KREDITY_VZ } from './legislativa.js';
 
 const MODELY = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
@@ -52,6 +53,10 @@ function sPodklady(zpravy, bloky) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+
+    // Dokoupení kreditů QR platbou (musí být před obsluzUcty, které obsluhuje zbytek /api/ucet*)
+    const platby = await obsluzPlatby(req, env, ctx, { jeSpravce: () => overHeslo(req, env), ucetZTokenu });
+    if (platby) return platby;
 
     // Účty s kredity (registrace, přihlášení, schvalování, správa)
     const ucty = await obsluzUcty(req, env, ctx, { jeSpravce: () => overHeslo(req, env) });

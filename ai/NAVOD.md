@@ -77,7 +77,13 @@ Email Routing se zapíná jen na poddoméně `posta.pushbutton.cz`. Hlavní dom�
 Kdyby iCloud zprávy házel do nevyžádané pošty, označte první z nich jako „Není nevyžádaná“.
 Adresu správce a odesílatele lze změnit ve `wrangler.jsonc` (`vars` a `send_email`).
 
-Nákup kreditů (platba kartou / QR) zatím není – kredity dobíjí správce ručně.
+### Dokoupení kreditů (QR platba)
+
+Uživatel s účtem si v **Nastavení → Účet → Dokoupit kredity** vybere balíček (25, 50, 100 nebo 250 kreditů). Zobrazí se QR platba s vlastním variabilním symbolem na účet `PLATBA_UCET`. Po zaplacení klikne **Zaplatil(a) jsem** a správci přijde e-mail s tlačítkem **Platba přišla – připsat** (stejné tlačítko je v Nastavení → Účty nahoře). Kredity se připíšou jen jednou. Neoznámenou objednávku může uživatel zrušit, nejvýš 3 nezaplacené objednávky na účet.
+
+- Cena: `CENA_KREDITU` ve `wrangler.jsonc` (zatím 2 Kč, jen náklady na Claude API). Balíčky: `BALICKY` v `src/platby.js`.
+- Před připsáním vždy zkontrolujte v bankovnictví, že platba s daným VS opravdu dorazila – připsání je ruční.
+- Data v D1 (tabulka `objednavky`, vytvoří se sama). QR kód kreslí `public/qrcode.js` (qrcode-generator, MIT).
 
 ## Nasazení (jednorázově, přes Cloudflare dashboard)
 
