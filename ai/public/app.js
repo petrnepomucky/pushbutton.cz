@@ -164,7 +164,7 @@
             <span class="stav" id="stavSync"></span>
           </header>
           <div class="zpravy" id="zpravy"><div class="sloupec" id="sloupec"></div></div>
-          <div class="dole"><div class="sloupec">${skladatel()}<p class="drobne">Chaty se ukládají v tomto prohlížeči průběžně. AI se může mýlit – důležité údaje si ověřte.</p></div></div>
+          <div class="dole"><div class="sloupec">${skladatel()}<p class="drobne">Chaty se ukládají jen v tomto prohlížeči a na vašich datech se AI netrénuje (<a href="/ochrana-dat.html" target="_blank" rel="noopener">ochrana dat</a>). AI se může mýlit – důležité údaje si ověřte.</p></div></div>
         </main>
       </div>`;
     document.body.insertAdjacentHTML('beforeend', `
@@ -181,6 +181,7 @@
         </form>
         <form class="prihl-pohled skryt" data-pohled="registrace" id="formRegistrace">
           <p>Nový účet. Po schválení dostanete 5 kreditů – 1 kredit = 1 dotaz.</p>
+          <p class="drobne">Na vašich dotazech a dokumentech se AI netrénuje a chaty zůstávají ve vašem prohlížeči. <a href="/ochrana-dat.html" target="_blank" rel="noopener">Jak chráníme data</a></p>
           <input id="rJmeno" autocomplete="name" placeholder="Jméno a příjmení" required>
           <input type="email" id="rEmail" autocomplete="email" placeholder="E-mail" required>
           <input type="password" id="rHeslo" autocomplete="new-password" placeholder="Heslo (aspoň 8 znaků)" minlength="8" required>
@@ -215,6 +216,7 @@
         <p class="drobne">Co má PushButtON vědět o vás a jak má odpovídat. Platí pro všechny chaty.</p>
         <textarea id="nPokyny" rows="4" placeholder="Např. Odpovídej stručně, výčty dávej do tabulek, u norem uváděj číslo ČSN."></textarea>
         <div id="sekceUcet" class="skryt"><h3>Účet</h3><p class="drobne" id="infoUcet"></p>
+          <p class="drobne"><a href="/ochrana-dat.html" target="_blank" rel="noopener">Ochrana dat</a> – na vašich datech se AI netrénuje.</p>
           <div class="nakup" id="nakup"></div>
           <div class="vlastni-klic">
             <h4>Vlastní API klíč Anthropic</h4>
