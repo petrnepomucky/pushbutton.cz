@@ -24,7 +24,10 @@
   "vars": {
     "ADMIN_EMAIL": "skriptuje-05potreba@icloud.com",
     "ODESILATEL": "ucty@posta.pushbutton.cz",
-    "ZAKLAD_URL": "https://ai.pushbutton.cz"
+    "ZAKLAD_URL": "https://ai.pushbutton.cz",
+    // Dokoupení kreditů QR platbou (src/platby.js): účet pro platby a cena 1 kreditu v Kč (zatím jen náklady na Claude API)
+    "PLATBA_UCET": "2800121635/2010",
+    "CENA_KREDITU": "2"
   },
   // Legislativa k veřejným zakázkám: ověření nových znění v e-Sbírce a postupné stažení (src/legislativa.js)
   "triggers": { "crons": ["*/30 * * * *"] },
