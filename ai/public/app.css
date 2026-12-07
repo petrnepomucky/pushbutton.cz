@@ -350,3 +350,9 @@ select.agent-vyber { font-weight: 550; color: var(--text); max-width: 190px; }
   .platba { grid-template-columns: 1fr; }
   .platba-qr { margin: 0 auto; width: 180px; height: 180px; }
 }
+
+/* ── vlastní API klíč ── */
+.vlastni-klic { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--linka); }
+.vlastni-klic h4 { margin: 0 0 4px; font-size: 14px; font-weight: 650; }
+.vlastni-klic .radek { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.vlastni-klic input { flex: 1; min-width: 180px; height: 34px; padding: 0 10px; border: 1px solid var(--linka2); border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }

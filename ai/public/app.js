@@ -48,6 +48,9 @@
   let token = LS.get('pb_token', null); if (typeof token !== 'string') token = null;
   let ucet = token ? LS.get('pb_ucet', null) : null;
   const prihlasen = () => !!heslo || (!!token && ucet?.stav === 'aktivni');
+  // vlastní API klíč Anthropic (jen účty s kredity) – zůstává v tomto prohlížeči, server ho neukládá
+  let vlastniKlic = LS.get('pb_vlastni_klic', '') || '';
+  const sVlastnimKlicem = () => !heslo && !!token && !!vlastniKlic;
   const authHl = () => (heslo ? { 'x-heslo': heslo } : token ? { 'x-token': token } : {});
   let ulohy = [];
   let aktivni = null;
@@ -212,7 +215,13 @@
         <p class="drobne">Co má PushButtON vědět o vás a jak má odpovídat. Platí pro všechny chaty.</p>
         <textarea id="nPokyny" rows="4" placeholder="Např. Odpovídej stručně, výčty dávej do tabulek, u norem uváděj číslo ČSN."></textarea>
         <div id="sekceUcet" class="skryt"><h3>Účet</h3><p class="drobne" id="infoUcet"></p>
-          <div class="nakup" id="nakup"></div></div>
+          <div class="nakup" id="nakup"></div>
+          <div class="vlastni-klic">
+            <h4>Vlastní API klíč Anthropic</h4>
+            <p class="drobne">Místo kreditů můžete platit dotazy přímo Anthropicu: na <a href="https://platform.claude.com" target="_blank" rel="noopener">platform.claude.com</a> si založte účet, dobijte kredit (Billing) a vytvořte API klíč. S vlastním klíčem se kredity neodečítají a je dostupný i model Přesný. Klíč zůstává jen v tomto prohlížeči a server ho nikam neukládá.</p>
+            <div class="radek"><input type="password" id="nKlic" placeholder="sk-ant-…" autocomplete="off" spellcheck="false"><button class="tl hlavni-tl" id="btnKlicUlozit">Ověřit a uložit</button><button class="tl" id="btnKlicOdebrat">Odebrat</button></div>
+            <p class="drobne" id="stavKlic"></p>
+          </div></div>
         <div id="sekceAdmin" class="skryt"><h3>Agenti a dokumenty</h3><p class="drobne">Agenty, jejich zdroje informací a vzorové dokumenty pro výstup do Wordu nastavíte v administraci.</p><div class="radek"><a class="tl" href="/admin" target="_blank" rel="noopener">${IK.ext}<span>Otevřít administraci</span></a></div></div>
         <div id="sekceUcty" class="skryt"><h3>Účty</h3><div class="objednavky" id="seznamObjednavek"></div><p class="drobne" id="infoUcty"></p><div class="ucty" id="seznamUcty"></div></div>
         <h3>Chaty a záloha</h3>
@@ -291,7 +300,7 @@
     ulozN(); LS.set('pb_ucet_nast', ucet.id);
   }
   function omezModely() {
-    const jenUcet = !heslo && !!token, o = $('#model option[value="claude-opus-5-5"]');
+    const jenUcet = !heslo && !!token && !vlastniKlic, o = $('#model option[value="claude-opus-5-5"]');
     if (o) { o.disabled = jenUcet; o.textContent = MODELY['claude-opus-5-5'] + (jenUcet ? ' (jen správce)' : ''); }
     if (jenUcet && N.model === 'claude-opus-5-5') { N.model = 'claude-sonnet-5-5'; ulozN(); }
     $('#model').value = N.model;
@@ -301,6 +310,8 @@
     const vid = !heslo && !!token && ucet?.stav === 'aktivni';
     el.classList.toggle('skryt', !vid);
     if (!vid) return;
+    if (vlastniKlic) { el.textContent = 'vlastní klíč'; el.title = 'Dotazy platíte vlastním API klíčem Anthropic'; el.classList.remove('malo'); return; }
+    el.title = '1 kredit = 1 dotaz';
     const n = Math.max(0, ucet.kredity | 0);
     el.textContent = `${n} ${tvar(n, 'kredit', 'kredity', 'kreditů')}`;
     el.classList.toggle('malo', n <= 1);
@@ -350,6 +361,7 @@
     heslo = null; SS.del('pb_heslo'); LS.del('pb_heslo'); LS.del('pb_ai_heslo');
     if (token) fetch('/api/ucet/odhlaseni', { method: 'POST', headers: { 'x-token': token } }).catch(() => {});
     token = null; ucet = null; LS.del('pb_token'); LS.del('pb_ucet'); clearInterval(cekaniCas);
+    vlastniKlic = ''; LS.del('pb_vlastni_klic'); // na sdíleném počítači klíč po odhlášení nezůstane
     vykresliKredity();
   }
 
@@ -782,6 +794,7 @@
     if (webZapnuty(u)) telo.web = { max_uses: 5 };
     if (u.agent) telo.agent = u.agent;
     if (u.vz) telo.vz = u.vz;
+    if (sVlastnimKlicem()) telo.vlastniKlic = vlastniKlic;
     if (JSON.stringify(telo).length > 28 * 1048576) {
       u.zpravy.pop(); odp.bezi = false;
       toast('Přílohy v tomto chatu jsou dohromady větší než 28 MB – založte nový chat'); vykresliKonverzaci(); return;
@@ -1056,7 +1069,7 @@
     $('#sekceUcty').classList.toggle('skryt', !heslo);
     $('#sekceAdmin').classList.toggle('skryt', !heslo);
     if (heslo) { nactiUcty(); nactiObjednavky(); }
-    if (jeUcet) nactiNakup();
+    if (jeUcet) { nactiNakup(); vykresliKlic(); }
     vykresliStavSync();
     $('#clonaNast').classList.remove('skryt');
   }
@@ -1068,6 +1081,29 @@
     ulozN(); $('#clonaNast').classList.add('skryt'); toast('Nastavení uloženo'); vykresliKonverzaci();
   });
   $('#btnOdhlasit').addEventListener('click', () => { $('#clonaNast').classList.add('skryt'); if (heslo || token) { odhlasit(); omezModely(); toast('Odhlášeno'); } chciHeslo(); });
+
+  // ───────── vlastní API klíč ─────────
+  function vykresliKlic() {
+    $('#nKlic').value = '';
+    $('#nKlic').placeholder = vlastniKlic ? `uložen: ${vlastniKlic.slice(0, 10)}…${vlastniKlic.slice(-4)}` : 'sk-ant-…';
+    $('#btnKlicOdebrat').classList.toggle('skryt', !vlastniKlic);
+    $('#stavKlic').textContent = vlastniKlic ? 'Dotazy teď platíte vlastním klíčem – kredity se neodečítají.' : '';
+  }
+  $('#btnKlicUlozit').addEventListener('click', async () => {
+    const k = $('#nKlic').value.trim();
+    if (!/^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(k)) { $('#stavKlic').textContent = 'Klíč musí začínat „sk-ant-“ – zkopírujte ho celý z platform.claude.com.'; return; }
+    const b = $('#btnKlicUlozit'); b.disabled = true; $('#stavKlic').textContent = 'Ověřuji klíč u Anthropicu…';
+    try {
+      await apiUcet('/klic-test', { klic: k });
+      vlastniKlic = k; LS.set('pb_vlastni_klic', k);
+      vykresliKlic(); vykresliKredity(); omezModely(); toast('Vlastní API klíč uložen');
+    } catch (e) { $('#stavKlic').textContent = e.message; }
+    b.disabled = false;
+  });
+  $('#btnKlicOdebrat').addEventListener('click', () => {
+    vlastniKlic = ''; LS.del('pb_vlastni_klic');
+    vykresliKlic(); vykresliKredity(); omezModely(); toast('Vlastní klíč odebrán – dotazy se zase platí kredity');
+  });
 
   // ───────── dokoupení kreditů (QR platba) ─────────
   const kc = (n) => Number(n).toLocaleString('cs-CZ', { maximumFractionDigits: 2 }) + ' Kč';

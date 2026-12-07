@@ -41,6 +41,11 @@ async function overHeslo(req, env) {
 }
 
 // Podklady agenta se vloží před obsah první zprávy uživatele (stejná předpona = levnější díky cachování)
+// Vlastní API klíč z těla požadavku (ne z hlavičky, aby se nedostal do logů). Kontroluje jen tvar, platnost ověří Anthropic.
+function vlastniKlic(k) {
+  k = String(k || '').trim();
+  return /^sk-ant-[A-Za-z0-9_-]{20,300}$/.test(k) ? k : null;
+}
 function sPodklady(zpravy, bloky) {
   const out = zpravy.slice();
   const i = out.findIndex((z) => z && z.role === 'user');
@@ -53,6 +58,17 @@ function sPodklady(zpravy, bloky) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+
+    // Ověření vlastního API klíče Anthropic (klíč zůstává v prohlížeči uživatele, server ho neukládá)
+    if (url.pathname === '/api/ucet/klic-test' && req.method === 'POST') {
+      const u = await ucetZTokenu(req, env);
+      if (!u || u.stav !== 'aktivni') return json({ chyba: 'Přihlaste se.' }, 401);
+      let v = {}; try { v = await req.json(); } catch {}
+      const klic = vlastniKlic(v.klic);
+      if (!klic) return json({ chyba: 'Klíč nemá správný tvar (začíná „sk-ant-“).' }, 400);
+      const r = await fetch((env.ANTHROPIC_URL || 'https://api.anthropic.com') + '/v1/models?limit=1', { headers: { 'x-api-key': klic, 'anthropic-version': '2023-06-01' } });
+      return r.ok ? json({ ok: true }) : json({ chyba: r.status === 401 ? 'Anthropic klíč nepřijal – zkontrolujte, že je celý a platný.' : `Anthropic vrátil chybu ${r.status}.` }, 400);
+    }
 
     // Dokoupení kreditů QR platbou (musí být před obsluzUcty, které obsluhuje zbytek /api/ucet*)
     const platby = await obsluzPlatby(req, env, ctx, { jeSpravce: () => overHeslo(req, env), ucetZTokenu });
@@ -123,16 +139,22 @@ export default {
         if (JSON.stringify(vstup.messages).length > 6000) return json({ chyba: 'Příliš dlouhé zadání pro název.' }, 400);
         model = 'claude-haiku-5-5'; vstup.max_tokens = 40; vstup.web = null; vstup.premysleni = false;
       }
-      // Účty: bez modelu Opus, kratší odpovědi, méně hledání
-      if (ucet && model === 'claude-opus-5-5') model = VYCHOZI_MODEL;
-      const strop = ucet ? 16000 : MAX_TOKENU;
-      if (ucet && vstup.web) vstup.web.max_uses = Math.min(Number(vstup.web.max_uses) || 3, 3);
+      // Vlastní API klíč uživatele: platí si dotazy sám u Anthropicu, kredity se neodečítají a omezení účtu neplatí
+      const klicUzivatele = ucet ? vlastniKlic(vstup.vlastniKlic) : null;
+      const spatnyKlic = ucet && vstup.vlastniKlic && !klicUzivatele;
+      delete vstup.vlastniKlic;
+      if (spatnyKlic) return json({ chyba: 'Vlastní API klíč nemá správný tvar. Opravte ho v Nastavení.' }, 400);
+      const omezit = ucet && !klicUzivatele;
+      // Účty bez vlastního klíče: bez modelu Opus, kratší odpovědi, méně hledání
+      if (omezit && model === 'claude-opus-5-5') model = VYCHOZI_MODEL;
+      const strop = omezit ? 16000 : MAX_TOKENU;
+      if (omezit && vstup.web) vstup.web.max_uses = Math.min(Number(vstup.web.max_uses) || 3, 3);
 
       let kredity = null, cena = 1;
-      if (ucet && !jenNazev) {
+      if (omezit && !jenNazev) {
         cena = Math.max(agent?.agent?.kredity || 1, vz?.bloky?.length ? KREDITY_VZ : 1);
         kredity = await odectiKredit(env, ucet.id, cena);
-        if (kredity === null) return json({ chyba: cena > 1 ? `Na dotaz tomuto agentovi potřebujete ${cena} kredity. O dobití požádejte správce.` : 'Došly vám kredity. O dobití požádejte správce.', kredity: ucet.kredity }, 402);
+        if (kredity === null) return json({ chyba: cena > 1 ? `Na dotaz tomuto agentovi potřebujete ${cena} kredity. Dokoupíte je v Nastavení.` : 'Došly vám kredity. Dokoupíte je v Nastavení, nebo tam zadejte vlastní API klíč.', kredity: ucet.kredity }, 402);
       }
 
       const podklady = [...(vz?.bloky || []), ...(agent?.bloky || [])];
@@ -167,7 +189,7 @@ export default {
       }
 
       // Když model žádost odmítne (stop_reason „refusal“), API ji samo zkusí na záložním modelu
-      const hlavicky = { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
+      const hlavicky = { 'x-api-key': klicUzivatele || env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
       if (model !== 'claude-haiku-5-5') { telo.fallbacks = 'default'; hlavicky['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
 
       const odpoved = await fetch((env.ANTHROPIC_URL || 'https://api.anthropic.com') + '/v1/messages', { // ANTHROPIC_URL jen pro lokální testy
@@ -180,6 +202,11 @@ export default {
         if (kredity !== null) await vratKredit(env, ucet.id, cena).catch(() => {}); // chyba API kredit nestojí
         let zprava = `Claude API vrátilo chybu ${odpoved.status}.`;
         try { const e = await odpoved.json(); if (e?.error?.message) zprava += ' ' + e.error.message; } catch {}
+        if (klicUzivatele) {
+          if (odpoved.status === 401) zprava = 'Váš API klíč Anthropic nebyl přijat. Zkontrolujte ho v Nastavení.';
+          else if (/credit balance/i.test(zprava)) zprava = 'Na vašem účtu u Anthropicu došel kredit. Dobijete ho na platform.claude.com (Billing).';
+          return json({ chyba: zprava, vlastniKlic: true }, [401, 403].includes(odpoved.status) ? 400 : odpoved.status);
+        }
         // 401/403 z Claude API znamená problém s API klíčem serveru, ne s přihlášením uživatele
         return json({ chyba: zprava }, [401, 403].includes(odpoved.status) ? 502 : odpoved.status);
       }

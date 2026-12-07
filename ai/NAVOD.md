@@ -85,6 +85,10 @@ Uživatel s účtem si v **Nastavení → Účet → Dokoupit kredity** vybere b
 - Před připsáním vždy zkontrolujte v bankovnictví, že platba s daným VS opravdu dorazila – připsání je ruční.
 - Data v D1 (tabulka `objednavky`, vytvoří se sama). QR kód kreslí `public/qrcode.js` (qrcode-generator, MIT).
 
+### Vlastní API klíč Anthropic
+
+Uživatel s účtem může v **Nastavení → Účet → Vlastní API klíč Anthropic** vložit svůj klíč z platform.claude.com. Aplikace ho ověří (`/api/ucet/klic-test`) a uloží **jen v prohlížeči**. Posílá se v těle každého dotazu, server ho nikam neukládá ani neloguje a po odhlášení se z prohlížeče smaže. S vlastním klíčem se kredity neodečítají a neplatí omezení účtu (model Přesný, delší odpovědi). Platí si to uživatel sám u Anthropicu.
+
 ## Nasazení (jednorázově, přes Cloudflare dashboard)
 
 1. **Workers & Pages → Create → Import a repository** a vyberte `petrnepomucky/pushbutton.cz`.
