@@ -4,6 +4,8 @@
   //   ANTHROPIC_API_KEY  … API klíč z platform.claude.com
   //   APP_HESLO          … heslo pro vstup na stránku
   //   ESBIRKA_KLIC       … (nepovinné) API klíč e-Sbírky od MV – bez něj se čte veřejná cache e-Sbírky
+  //   HLIDAC_TOKEN       … (nepovinné) API klíč Hlídače státu – srovnatelné zakázky a smlouvy pro agenty v agentním režimu
+  //   MCP_TAJNY          … (nepovinné) tajemství pro tokeny MCP nástrojů agentů; bez něj se použije APP_HESLO
   "name": "ai-pushbutton-cz",
   "main": "src/worker.js",
   "compatibility_date": "2026-11-01",

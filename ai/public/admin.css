@@ -136,3 +136,5 @@ body.admin { background: var(--bg2); }
   .adm-hlavni { padding-top: 18px; }
   .agenti-mrizka, .vzory-mrizka { grid-template-columns: 1fr; }
 }
+/* agentní režim */
+.nz-volby:not([hidden]) { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }

@@ -42,6 +42,33 @@ Na úvodní obrazovce chatu je panel **Veřejné zakázky**: druh zakázky (stav
 - **Normy ČSN** nejsou volně k dispozici: AI je cituje jen číslem s doložkou „nebo rovnocenné“ a upozorní na ověření. Normy, na které máte licenci, můžete přidat jako zdroj agenta v /admin.
 - Doplnění dalšího předpisu nebo dokumentu: katalog `PREDPISY` a `DOKUMENTY` v `src/legislativa.js`, dlaždice v `VZ.dokumenty` v `public/app.js` (stejné klíče).
 
+## Agentní režim – agent s nástroji (technické zprávy pro VZ)
+
+Agent se zapnutým **agentním režimem** (v /admin → editor agenta → panel *Agentní režim*) si v jednom dotazu sám obstará podklady a teprve pak píše. Celá smyčka běží na straně Claude API (server tools + MCP connector), prohlížeč dostává jeden stream a v chatu se ukazují jednotlivé kroky („Archiv: …“, „Předpis zzvz § 89“, „Katastr a RÚIAN: …“, „Počítám“). Po dokončení se kroky sbalí.
+
+Hotovou předlohu vytvoří tlačítko **Agent pro technické zprávy** v sekci Agenti (pokyny pro TZ, technickou specifikaci a slepý rozpočet, model Opus, 5 kreditů/dotaz). Po načtení vyberte zdroje do archivu a vzor zprávy a uložte.
+
+| Nástroj | Odkud | Co agent dělá |
+|---|---|---|
+| Archiv podkladů (`hledej_v_podkladech`, `cti_podklad`) | zdroje a vzory agenta, fulltext v D1 (FTS5, bez diakritiky, české tvary) | najde podobné akce, skladby, položky a ceny z dřívějších zpráv a rozpočtů |
+| Předpisy (`predpis_hledej`, `predpis_ustanoveni`) | e-Sbírka – katalog v `src/legislativa.js` (ZZVZ, 169/2016, stavební zákon, 146/2024, 131/2024, BOZP, NV 591/2006, 362/2005, zákoník práce, VTZ 250/2021 + NV 190–194/2022, 22/1997, odpady, metrologie, požární ochrana) + **jakýkoli další předpis** podle čísla/roku (stáhne se a uloží na 7 dní) | ověří každý citovaný paragraf v aktuálním znění |
+| ARES (`subjekt_ares`) | ares.gov.cz | ověří zadavatele / dodavatele |
+| RÚIAN a katastr (`misto_ruian`) | ČÚZK (ags.cuzk.gov.cz) | oficiální adresa, k. ú., parcela a stavební objekt místa plnění |
+| Hlídač státu | MCP mcp.api.hlidacstatu.cz | srovnatelné veřejné zakázky a smlouvy – rozsah a skutečné ceny (pro předpokládanou hodnotu) |
+| Web (`web_search`, `web_fetch`) | Anthropic | katalogové listy, názvy a platnost norem, TP/TKP, ceny |
+| Výpočty (`code_execution`) | Anthropic (s webovými nástroji zdarma) | výměry, tonáže, kontrola součtů výkazu |
+
+**Archiv místo vkládání:** v režimu „Archiv“ se zdroje do dotazu nevkládají celé – agent v nich hledá. Agent tak může mít stovky zpráv a rozpočtů bez limitu 24 MB. Vzory dokumentů se dál vkládají celé (určují strukturu). Nové PDF dostanou při nahrání textovou vrstvu (pdf.js v prohlížeči); u starších PDF je v seznamu zdrojů odkaz **Připravit pro hledání**. Naskenované PDF bez textu je třeba nejdřív převést OCR. Index se aktualizuje sám po každém uložení zdroje.
+
+**Nastavení (Cloudflare → `ai-pushbutton-cz` → Settings → Variables and Secrets):**
+- nic nového není povinné – nástroje se autorizují tokenem odvozeným z `APP_HESLO` (HMAC na agenta). Kdo chce mít tajemství MCP oddělené od hesla, přidá Secret **`MCP_TAJNY`**.
+- **`HLIDAC_TOKEN`** (Secret) – API klíč z hlidacstatu.cz/api; bez něj se Hlídač státu jen nenabízí. Dotazy na zakázky čerpají kvótu tarifu Hlídače. Pokud by server token odmítal, lze adresu změnit proměnnou `HLIDAC_URL`.
+- MCP adresa `https://ai.pushbutton.cz/mcp/<id agenta>` musí být dosažitelná z Anthropicu – v Cloudflare **nezapínat** pro ni Bot Fight Mode / Under Attack (případně přidat výjimku pro cestu `/mcp/*`).
+
+Dlouhou práci API přeruší (`pause_turn`) – worker ji sám naváže (`src/stream.js`), nejvýš tolikrát, kolik je „Nejvýš kol práce“ u agenta. Agent v režimu s nástroji běží vždy na Sonnetu nebo Opusu (Haiku se přepne na Sonnet).
+
+Kód: `src/nastroje.js` (MCP server, nástroje, sestavení dotazu), `src/stream.js` (souvislý stream přes víc požadavků), `public/predlohy.js` (předloha agenta TZ).
+
 ## Pracovníci Pražských služeb – Word v šabloně PS
 
 Uživatelé s e-mailem `@psas.cz` (a správce s firmou „Pražské služby“ v nastavení) mají u každé odpovědi tlačítko **Word**, které vloží text do šablony PS (`public/sablona-ps.docx`: zelené a oranžové záhlaví, zelené nadpisy, tabulky se zelenou hlavičkou, zápatí s číslem stránky, blok „Zpracoval“). AI se u dokumentů na konci zeptá, zda je chtějí rovnou ve Wordu, a po souhlasu napíše dokument se značkou `[[DOKUMENT: Pražské služby]]`. Šablonu generuje skript `sablona-ps.py` (python-docx).
@@ -56,6 +83,7 @@ AI nepíše do textu značky typu [doplnit]. Za chybějící údaj navrhne obvyk
 - `src/worker.js` – server na Cloudflaru: drží API klíč a heslo, přeposílá dotazy do Claude API.
 - `src/ucty.js` – účty s kredity a schvalování.
 - `src/legislativa.js` – předpisy k veřejným zakázkám z e-Sbírky (stahování, výběr ustanovení, pokyny).
+- `src/nastroje.js`, `src/stream.js` – agentní režim: nástroje (MCP server `/mcp/<agent>`), Hlídač státu, web, výpočty a navazování streamu.
 - `wrangler.jsonc` – konfigurace workeru `ai-pushbutton-cz` s doménou `ai.pushbutton.cz`.
 
 Soubory se upravují přímo tady, nic se nikam nekopíruje. Předchozí verze jsou ve složce `archiv/`.
