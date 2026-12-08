@@ -29,7 +29,9 @@
     "ZAKLAD_URL": "https://ai.pushbutton.cz",
     // Dokoupení kreditů QR platbou (src/platby.js): účet pro platby a cena 1 kreditu v Kč (zatím jen náklady na Claude API)
     "PLATBA_UCET": "2800121635/2010",
-    "CENA_KREDITU": "2"
+    "CENA_KREDITU": "2",
+    // Účty bez kreditů a bez omezení (po schválení správcem) – e-maily oddělené čárkou
+    "NEOMEZENE_UCTY": "pavel.cech@psas.cz"
   },
   // Legislativa k veřejným zakázkám: ověření nových znění v e-Sbírce a postupné stažení (src/legislativa.js)
   "triggers": { "crons": ["*/30 * * * *"] },

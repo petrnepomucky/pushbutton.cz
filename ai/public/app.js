@@ -298,11 +298,11 @@
     if (ucet?.stav !== 'aktivni' || LS.get('pb_ucet_nast', '') === ucet.id) return;
     // v cizím prohlížeči nahradit výchozí údaje správce jménem z účtu a neutrální šablonou
     if (N.jmeno === VYCHOZI.jmeno) { N.jmeno = ucet.jmeno || ''; N.funkce = ''; N.firma = ''; }
-    if (N.model === 'claude-opus-5-5') N.model = 'claude-sonnet-5-5';
+    if (N.model === 'claude-opus-5-5' && !ucet.neomezeny) N.model = 'claude-sonnet-5-5';
     ulozN(); LS.set('pb_ucet_nast', ucet.id);
   }
   function omezModely() {
-    const jenUcet = !heslo && !!token && !vlastniKlic, o = $('#model option[value="claude-opus-5-5"]');
+    const jenUcet = !heslo && !!token && !vlastniKlic && !ucet?.neomezeny, o = $('#model option[value="claude-opus-5-5"]');
     if (o) { o.disabled = jenUcet; o.textContent = MODELY['claude-opus-5-5'] + (jenUcet ? ' (jen správce)' : ''); }
     if (jenUcet && N.model === 'claude-opus-5-5') { N.model = 'claude-sonnet-5-5'; ulozN(); }
     $('#model').value = N.model;
@@ -312,6 +312,7 @@
     const vid = !heslo && !!token && ucet?.stav === 'aktivni';
     el.classList.toggle('skryt', !vid);
     if (!vid) return;
+    if (ucet.neomezeny) { el.textContent = 'bez omezení'; el.title = 'Účet bez kreditů a bez omezení'; el.classList.remove('malo'); return; }
     if (vlastniKlic) { el.textContent = 'vlastní klíč'; el.title = 'Dotazy platíte vlastním API klíčem Anthropic'; el.classList.remove('malo'); return; }
     el.title = '1 kredit = 1 dotaz';
     const n = Math.max(0, ucet.kredity | 0);

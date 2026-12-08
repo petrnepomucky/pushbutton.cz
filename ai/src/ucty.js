@@ -45,7 +45,10 @@ async function schema(env) {
   schemaHotovo = true;
 }
 
-const verejny = (u) => u && { id: u.id, jmeno: u.jmeno, email: u.email, stav: u.stav, kredity: u.kredity, pouzito: u.pouzito };
+// Účty bez omezení (vedení apod.): proměnná NEOMEZENE_UCTY ve wrangler.jsonc – e-maily oddělené čárkou.
+// Po schválení správcem nemají kredity ani omezení účtu (model Přesný, delší odpovědi, víc hledání).
+export const jeNeomezeny = (env, u) => !!u?.email && String(env?.NEOMEZENE_UCTY || '').toLowerCase().split(/[\s,;]+/).filter(Boolean).includes(String(u.email).toLowerCase());
+const verejny = (u, env) => u && { id: u.id, jmeno: u.jmeno, email: u.email, stav: u.stav, kredity: u.kredity, pouzito: u.pouzito, ...(jeNeomezeny(env, u) ? { neomezeny: true } : {}) };
 
 async function novaRelace(env, ucet) {
   const token = nahodne(32);
@@ -144,7 +147,7 @@ export async function obsluzUcty(req, env, ctx, { jeSpravce }) {
     const token = await novaRelace(env, u.id);
     const zaklad = env.ZAKLAD_URL || url.origin;
     ctx.waitUntil(upozorniSpravce(env, u, zaklad).catch((e) => console.error('E-mail správci se neodeslal:', e?.message || e)));
-    return json({ token, ucet: verejny(u) });
+    return json({ token, ucet: verejny(u, env) });
   }
 
   if (p === '/api/ucet/prihlaseni' && req.method === 'POST') {
@@ -154,13 +157,13 @@ export async function obsluzUcty(req, env, ctx, { jeSpravce }) {
     const ok = u && stejne(await hashHesla(String(v.heslo || ''), u.sul), u.heslo);
     if (!ok) { await new Promise((r) => setTimeout(r, 800)); return json({ chyba: 'Nesprávný e-mail nebo heslo.' }, 401); }
     if (u.stav === 'zamitnuto' || u.stav === 'blokovano') return json({ chyba: 'Tento účet není povolený.' }, 403);
-    return json({ token: await novaRelace(env, u.id), ucet: verejny(u) });
+    return json({ token: await novaRelace(env, u.id), ucet: verejny(u, env) });
   }
 
   if (p === '/api/ucet' && req.method === 'GET') {
     const u = await ucetZTokenu(req, env);
     if (!u) return json({ chyba: 'Přihlášení vypršelo.' }, 401);
-    return json({ ucet: verejny(u) });
+    return json({ ucet: verejny(u, env) });
   }
 
   if (p === '/api/ucet/odhlaseni' && req.method === 'POST') {
