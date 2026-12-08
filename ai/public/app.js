@@ -556,8 +556,26 @@
       const nadpis = z.bezi && !z.premysleniDo ? 'Přemýšlím…' : s ? `Přemýšlení ${s} s` : 'Přemýšlení';
       h += `<details class="premysleni"${z.bezi && !z.premysleniDo ? ' open' : ''}><summary>${IK.bulb}<span>${nadpis}</span>${IK.chev}</summary><div class="md">${mdHtml(z.premysleni)}</div></details>`;
     }
-    for (const x of z.hledani || []) h += `<div class="hledani-krok">${IK.globe}<span>${x.dotaz ? `Hledám: „${esc(x.dotaz)}“` : 'Hledám na webu…'}</span>${x.pocet ? `<small>${x.pocet} ${tvar(x.pocet, 'výsledek', 'výsledky', 'výsledků')}</small>` : ''}</div>`;
+    const kroky = (z.hledani || []).map((x) => `<div class="hledani-krok${x.chyba ? ' chyba-krok' : ''}">${x.druh && x.druh !== 'web' ? IK.doc : IK.globe}<span>${krokText(x)}</span>${x.pocet ? `<small>${x.pocet} ${tvar(x.pocet, 'výsledek', 'výsledky', 'výsledků')}</small>` : ''}${x.chyba ? '<small>nepodařilo se</small>' : ''}</div>`);
+    // agent s nástroji: po dokončení se kroky sbalí
+    if (kroky.length > 4 && !z.bezi) h += `<details class="premysleni agent-kroky"><summary>${IK.doc}<span>Agent: ${kroky.length} ${tvar(kroky.length, 'krok', 'kroky', 'kroků')} (podklady, předpisy, web, výpočty)</span>${IK.chev}</summary>${kroky.join('')}</details>`;
+    else h += kroky.join('');
     return h;
+  }
+  // Popis kroku agenta (web, archiv, předpisy, registry, Hlídač státu, výpočty)
+  const NAZVY_KROKU = {
+    hledej_v_podkladech: (v) => `Archiv: „${v.dotaz || ''}“`, cti_podklad: (v) => (v.zdroj ? 'Čtu podklad z archivu' : 'Procházím archiv podkladů'),
+    predpis_hledej: (v) => `Předpisy: „${v.dotaz || ''}“`, predpis_ustanoveni: (v) => `Předpis ${v.predpis || ''}${v.paragraf && v.paragraf !== 'seznam' ? ' § ' + v.paragraf : ''}`,
+    subjekt_ares: (v) => `ARES: ${v.ico || v.nazev || ''}`, misto_ruian: (v) => `Katastr a RÚIAN: ${v.adresa || ''}`,
+    search_public_tenders: () => 'Hlídač státu: srovnatelné zakázky', get_public_tender_detail: () => 'Hlídač státu: detail zakázky',
+    search_contracts: () => 'Hlídač státu: smlouvy', get_contract_detail: () => 'Hlídač státu: detail smlouvy', list_public_tender_cpv_groups: () => 'Hlídač státu: CPV skupiny',
+    web_fetch: (v) => { try { const u = new URL(v.url); return `Čtu: ${u.hostname}${u.pathname.length > 1 ? u.pathname.slice(0, 40) : ''}`; } catch { return 'Čtu stránku'; } },
+  };
+  function krokText(x) {
+    if (!x.druh || x.druh === 'web') return x.dotaz ? `Hledám: „${esc(x.dotaz)}“` : 'Hledám na webu…';
+    if (x.druh === 'vypocet') return 'Počítám (Python)';
+    const f = NAZVY_KROKU[x.nazev];
+    return esc(f ? f(x.vstup || {}) : x.nazev || 'Pracuji…');
   }
   function zdrojeHtml(z) {
     if (!z.zdroje?.length || z.bezi) return '';
@@ -707,7 +725,7 @@
     const kr = r.headers.get('x-kredity');
     if (kr != null && ucet) { ucet.kredity = +kr; LS.set('pb_ucet', ucet); vykresliKredity(); }
     const ctec = r.body.getReader(), dec = new TextDecoder();
-    let buf = '', text = '', stop = null; const usage = { vstup: 0, vystup: 0 };
+    let buf = '', text = '', stop = null, poNastroji = false; const usage = { vstup: 0, vystup: 0 };
     const st = { premysleni: '', hledani: [], zdroje: [] }; const json = {}; // json: rozepsané vstupy nástrojů podle indexu bloku
     const zdroj = (url, title) => { if (url && !st.zdroje.some((x) => x.url === url)) st.zdroje.push({ url, title: title || url }); };
     for (;;) {
@@ -723,9 +741,19 @@
           else if (d.type === 'content_block_delta' && d.delta?.type === 'thinking_delta') { st.premysleni += d.delta.thinking || ''; if (priTextu) priTextu(text, st); }
           else if (d.type === 'content_block_delta' && d.delta?.type === 'input_json_delta') json[d.index] = (json[d.index] || '') + (d.delta.partial_json || '');
           else if (d.type === 'content_block_delta' && d.delta?.type === 'citations_delta') { zdroj(d.delta.citation?.url, d.delta.citation?.title); if (priTextu) priTextu(text, st); }
-          else if (d.type === 'content_block_start' && d.content_block?.type === 'server_tool_use') { json[d.index] = ''; st.hledani.push({ dotaz: '', i: d.index }); if (priTextu) priTextu(text, st); }
-          else if (d.type === 'content_block_start' && d.content_block?.type === 'web_search_tool_result') { const c = d.content_block.content; if (Array.isArray(c)) { const h = st.hledani[st.hledani.length - 1]; if (h) h.pocet = c.length; } if (priTextu) priTextu(text, st); }
-          else if (d.type === 'content_block_stop' && json[d.index] != null) { const h = st.hledani.find((x) => x.i === d.index); if (h) { try { h.dotaz = JSON.parse(json[d.index] || '{}').query || ''; } catch {} } delete json[d.index]; if (priTextu) priTextu(text, st); }
+          else if (d.type === 'content_block_start' && ['server_tool_use', 'mcp_tool_use'].includes(d.content_block?.type)) {
+            // agent může v jedné odpovědi volat mnoho nástrojů (a stream navazuje přes víc požadavků) – krok se páruje podle id
+            const b = d.content_block, n = b.name || '';
+            const druh = b.type === 'mcp_tool_use' ? 'nastroj' : n === 'web_search' ? 'web' : /code_execution/.test(n) ? 'vypocet' : 'nastroj';
+            json[d.index] = ''; st.hledani.push({ druh, nazev: n, dotaz: '', i: d.index, id: b.id, otevreny: true }); poNastroji = true; if (priTextu) priTextu(text, st);
+          }
+          else if (d.type === 'content_block_start' && d.content_block?.type === 'text' && poNastroji) { if (text && !/\n\s*$/.test(text)) text += '\n\n'; poNastroji = false; }
+          else if (d.type === 'content_block_start' && /_tool_result$/.test(d.content_block?.type || '')) {
+            const b = d.content_block, h = st.hledani.find((x) => x.id === b.tool_use_id);
+            if (h) { if (Array.isArray(b.content) && b.type === 'web_search_tool_result') h.pocet = b.content.length; if (b.is_error || /error/.test(b.content?.type || '')) h.chyba = true; }
+            if (priTextu) priTextu(text, st);
+          }
+          else if (d.type === 'content_block_stop' && json[d.index] != null) { const h = st.hledani.find((x) => x.i === d.index && x.otevreny); if (h) { h.otevreny = false; try { const v = JSON.parse(json[d.index] || '{}'); h.dotaz = v.query || ''; h.vstup = v; } catch {} } delete json[d.index]; if (priTextu) priTextu(text, st); }
           else if (d.type === 'message_start') usage.vstup = d.message?.usage?.input_tokens || 0;
           else if (d.type === 'message_delta') { usage.vystup = d.usage?.output_tokens || 0; stop = d.delta?.stop_reason; }
           else if (d.type === 'error') throw new Error(d.error?.message || 'Chyba při generování odpovědi.');
@@ -810,7 +838,7 @@
         if (st.premysleni && !odp.premysleniOd) odp.premysleniOd = Date.now();
         if (t && odp.premysleniOd && !odp.premysleniDo) odp.premysleniDo = Date.now();
         odp.text = t; odp.premysleni = st.premysleni || undefined;
-        odp.hledani = st.hledani.length ? st.hledani.map(({ dotaz, pocet }) => ({ dotaz, pocet })) : undefined;
+        odp.hledani = st.hledani.length ? st.hledani.map(({ druh, nazev, dotaz, pocet, chyba, vstup }) => ({ druh, nazev, dotaz, pocet, chyba, vstup: vstup && { dotaz: vstup.dotaz, zdroj: vstup.zdroj, predpis: vstup.predpis, paragraf: vstup.paragraf, ico: vstup.ico, nazev: vstup.nazev, adresa: vstup.adresa, url: vstup.url } })) : undefined;
         odp.zdroje = st.zdroje.length ? st.zdroje.slice(0, 30) : undefined;
         obnovPosledni(u);
         if (Date.now() - posledniUlozeni > 1500) { posledniUlozeni = Date.now(); DB.uloz('ulohy', u); }
@@ -818,7 +846,7 @@
       odp.usage = v.usage;
       if (v.stop === 'max_tokens') odp.chyba = 'Odpověď je zkrácená – dosáhla maximální délky. Napište „pokračuj“.';
       else if (v.stop === 'refusal') odp.chyba = 'Na tuto žádost PushButtON neodpoví. Zkuste ji formulovat jinak.';
-      else if (v.stop === 'pause_turn') odp.chyba = 'Hledání trvalo příliš dlouho a bylo přerušeno. Napište „pokračuj“.';
+      else if (v.stop === 'pause_turn') odp.chyba = 'Práce trvala příliš dlouho a byla přerušena. Napište „pokračuj“.';
       if (odp.premysleniOd && !odp.premysleniDo) odp.premysleniDo = Date.now();
     } catch (e) {
       if (e.status === 401) { odhlasit(); }

@@ -145,11 +145,11 @@
   // ───────── AGENTI ─────────
   function vykresliAgenty() {
     const el = $('#hlavni');
-    el.innerHTML = hlava('Agenti', 'Agent má vlastní pokyny, vybrané zdroje informací a vzorové dokumenty. Uživatelé si ho vyberou v chatu vedle volby modelu.', `<button class="tl hlavni-tl" id="btnNovyAgent">${IK.plus}<span>Nový agent</span></button>`)
+    el.innerHTML = hlava('Agenti', 'Agent má vlastní pokyny, vybrané zdroje informací a vzorové dokumenty. Uživatelé si ho vyberou v chatu vedle volby modelu.', `<button class="tl" id="btnPredlohaTz" title="Agent s nástroji: archiv, předpisy, katastr, Hlídač státu, web, výpočty">${IK.bot}<span>Agent pro technické zprávy</span></button><button class="tl hlavni-tl" id="btnNovyAgent">${IK.plus}<span>Nový agent</span></button>`)
       + (agenti.length ? `<div class="agenti-mrizka">${agenti.map((a, i) => {
         const zd = a.zdroje.filter((id) => zdroje.some((z) => z.id === id)).length, vz = a.vzory.filter((id) => zdroje.some((z) => z.id === id)).length;
         return `<article class="agent-karta${a.aktivni ? '' : ' vypnuty'}" data-id="${a.id}">
-          <div class="ak-hlava">${agentZnak(a, 'stredni')}<div><h3>${esc(a.nazev)}</h3><div class="stitky"><span class="stitek ${a.viditelnost === 'vsichni' ? 'zeleny' : ''}">${a.viditelnost === 'vsichni' ? 'Všichni přihlášení' : 'Jen správce'}</span>${a.aktivni ? '' : '<span class="stitek">Vypnutý</span>'}${a.kredity > 1 ? `<span class="stitek">${a.kredity} kredity/dotaz</span>` : ''}</div></div></div>
+          <div class="ak-hlava">${agentZnak(a, 'stredni')}<div><h3>${esc(a.nazev)}</h3><div class="stitky"><span class="stitek ${a.viditelnost === 'vsichni' ? 'zeleny' : ''}">${a.viditelnost === 'vsichni' ? 'Všichni přihlášení' : 'Jen správce'}</span>${a.aktivni ? '' : '<span class="stitek">Vypnutý</span>'}${a.kredity > 1 ? `<span class="stitek">${a.kredity} kredity/dotaz</span>` : ''}${a.nastroje?.zapnuto ? '<span class="stitek zeleny">Agentní režim</span>' : ''}</div></div></div>
           <p>${esc(a.popis || 'Bez popisu.')}</p>
           <div class="ak-info"><span>${IK.kniha}${zd} ${tvar(zd, 'zdroj', 'zdroje', 'zdrojů')}</span><span>${IK.doc}${vz} ${tvar(vz, 'vzor', 'vzory', 'vzorů')}${vz && !a.dokumenty ? ' (výstup vypnutý)' : ''}</span><span>${esc(MODELY[a.model] || '').replace(/ \(.*\)| –.*/, '') || ''}</span></div>
           <div class="ak-akce"><button class="tl" data-a="upravit">${IK.edit}<span>Upravit</span></button><a class="tl" href="/#agent=${a.id}" target="_blank" rel="noopener">${IK.play}<span>Vyzkoušet</span></a>
@@ -157,6 +157,11 @@
         </article>`;
       }).join('')}</div>` : `<div class="prazdne-velke">${IK.bot}<h3>Zatím žádný agent</h3><p>Vytvořte prvního – například „Technické zprávy“ s vaším vzorem zprávy a podklady k zařízení.</p><button class="tl hlavni-tl" data-a="novy">${IK.plus}<span>Vytvořit agenta</span></button></div>`);
     $('#btnNovyAgent').onclick = () => novyAgent();
+    $('#btnPredlohaTz').onclick = () => {
+      const p = window.PredlohyAgentu?.tz; if (!p) return;
+      novyAgent(); Object.assign(upravuji, JSON.parse(JSON.stringify(p)), { zdroje: zdroje.filter((z) => z.druh === 'zdroj').map((z) => z.id), vzory: [] });
+      vykresli(); toast('Předloha načtena – vyberte zdroje do archivu a vzor zprávy, pak uložte');
+    };
     el.onclick = async (e) => {
       const b = e.target.closest('[data-a]'); if (!b) return;
       if (b.dataset.a === 'novy') return novyAgent();
@@ -170,12 +175,13 @@
     };
   }
   function novyAgent() {
-    upravuji = { id: '', nazev: '', popis: '', ikona: '', barva: BARVY[agenti.length % BARVY.length], pokyny: '', navrhy: [], model: '', web: '', zdroje: [], vzory: [], dokumenty: true, viditelnost: 'spravce', aktivni: true, kredity: 1 };
+    upravuji = { id: '', nazev: '', popis: '', ikona: '', barva: BARVY[agenti.length % BARVY.length], pokyny: '', navrhy: [], model: '', web: '', zdroje: [], vzory: [], dokumenty: true, viditelnost: 'spravce', aktivni: true, kredity: 1, nastroje: { zapnuto: false } };
     vykresli();
   }
 
   function vykresliEditor() {
     const a = upravuji, el = $('#hlavni');
+    const n = a.nastroje || { zapnuto: false };
     const zd = zdroje.filter((z) => z.druh === 'zdroj'), vz = zdroje.filter((z) => z.druh === 'vzor');
     const vyber = (seznam, vybrane, jmeno, prazdne) => seznam.length ? `<div class="vyber-seznam">${seznam.map((z) => `<label class="vyber-polozka"><input type="checkbox" name="${jmeno}" value="${z.id}" ${vybrane.includes(z.id) ? 'checked' : ''}><span><b>${esc(z.nazev)}</b><small>${TYPY[z.typ] || z.typ} · ${velikost(z.velikost)}${z.url ? ' · web' : ''}${z.popis ? ' · ' + esc(z.popis) : ''}</small></span><em>≈ ${tisice(tokeny(z))} tok.</em></label>`).join('')}</div>` : `<p class="drobne">${prazdne}</p>`;
     el.innerHTML = `
@@ -217,6 +223,21 @@
             <label>Hledání na webu<select name="web"><option value="" ${!a.web ? 'selected' : ''}>Podle přepínače uživatele</option><option value="zapnuto" ${a.web === 'zapnuto' ? 'selected' : ''}>Vždy zapnuté</option><option value="vypnuto" ${a.web === 'vypnuto' ? 'selected' : ''}>Vypnuté (jen podklady)</option></select></label>
             <label>Cena za dotaz <small>(kredity u uživatelů s účtem)</small><input type="number" name="kredity" min="1" max="20" value="${a.kredity}"></label>
           </section>
+          <section class="panel" id="panelNastroje">
+            <h2>Agentní režim</h2>
+            <label class="zatrz prepinac-radek"><input type="checkbox" name="nz_zapnuto" ${n.zapnuto ? 'checked' : ''}> Agent pracuje s nástroji</label>
+            <p class="drobne">Agent si v jednom dotazu sám dohledá podklady, ověří předpisy a místo, spočítá výměry a teprve pak píše. Dotaz trvá déle (desítky sekund až minuty) a stojí víc tokenů.</p>
+            <div class="nz-volby" ${n.zapnuto ? '' : 'hidden'}>
+              <label>Zdroje informací<select name="nz_podklady"><option value="hledat" ${n.podklady !== 'vlozit' ? 'selected' : ''}>Archiv – agent v nich hledá (doporučeno, bez limitu velikosti)</option><option value="vlozit" ${n.podklady === 'vlozit' ? 'selected' : ''}>Vložit celé do každého dotazu</option></select></label>
+              <label class="zatrz"><input type="checkbox" name="nz_legislativa" ${n.legislativa !== false ? 'checked' : ''}> Předpisy z e-Sbírky (aktuální znění)</label>
+              <label class="zatrz"><input type="checkbox" name="nz_registry" ${n.registry !== false ? 'checked' : ''}> ARES a RÚIAN / katastr</label>
+              <label class="zatrz"><input type="checkbox" name="nz_hlidac" ${n.hlidac !== false ? 'checked' : ''}> Hlídač státu – srovnatelné zakázky a smlouvy <small>(secret HLIDAC_TOKEN)</small></label>
+              <label class="zatrz"><input type="checkbox" name="nz_web" ${n.web !== false ? 'checked' : ''}> Hledání a čtení webu</label>
+              <label class="zatrz"><input type="checkbox" name="nz_vypocty" ${n.vypocty !== false ? 'checked' : ''}> Výpočty (Python) – výměry, součty</label>
+              <label>Jen tyto weby <small>(nepovinné, oddělte čárkou)</small><input name="nz_domeny" placeholder="csnonline.cz, pjpk.rsd.cz" value="${esc((n.domeny || []).join(', '))}"></label>
+              <label>Nejvýš kol práce <small>(jedno kolo ≈ několik nástrojů)</small><input type="number" name="nz_kroku" min="2" max="12" value="${n.kroku || 6}"></label>
+            </div>
+          </section>
           <section class="panel">
             <h2>Dostupnost</h2>
             <label class="zatrz"><input type="radio" name="viditelnost" value="spravce" ${a.viditelnost !== 'vsichni' ? 'checked' : ''}> Jen správce</label>
@@ -236,14 +257,18 @@
         zdroje: fd.getAll('zdroje'), vzory: fd.getAll('vzory'), dokumenty: !!fd.get('dokumenty'),
         model: fd.get('model'), web: fd.get('web'), kredity: Math.max(1, Math.min(20, +fd.get('kredity') || 1)),
         viditelnost: fd.get('viditelnost'), aktivni: !!fd.get('aktivni'),
+        nastroje: { zapnuto: !!fd.get('nz_zapnuto'), podklady: fd.get('nz_podklady') || 'hledat', legislativa: !!fd.get('nz_legislativa'), registry: !!fd.get('nz_registry'),
+          hlidac: !!fd.get('nz_hlidac'), web: !!fd.get('nz_web'), vypocty: !!fd.get('nz_vypocty'), domeny: String(fd.get('nz_domeny') || '').split(/[\s,]+/).filter(Boolean), kroku: +fd.get('nz_kroku') || 6 },
       });
+      $('.nz-volby').hidden = !upravuji.nastroje.zapnuto;
     };
     const obnovBok = () => {
       prectiFormular();
-      const vybrane = [...a.zdroje, ...(a.dokumenty ? a.vzory : [])].map((id) => zdroje.find((z) => z.id === id)).filter(Boolean);
+      const archiv = a.nastroje?.zapnuto && a.nastroje.podklady !== 'vlozit';
+      const vybrane = [...(archiv ? [] : a.zdroje), ...(a.dokumenty ? a.vzory : [])].map((id) => zdroje.find((z) => z.id === id)).filter(Boolean);
       const tok = vybrane.reduce((s, z) => s + tokeny(z), 0) + (a.pokyny.length / 3.2);
       const bajty = vybrane.reduce((s, z) => s + (z.druh === 'vzor' ? z.textu : z.typ === 'text' ? z.znaku : z.velikost * 1.37), 0);
-      $('#souhrn').innerHTML = `<h2>Podklady v každém dotazu</h2><div class="velke-cislo">≈ ${tisice(tok)} <small>tokenů</small></div>
+      $('#souhrn').innerHTML = `<h2>Podklady v každém dotazu</h2><div class="velke-cislo">≈ ${tisice(tok)} <small>tokenů</small></div>${archiv ? `<p class="drobne">Zdroje (${a.zdroje.length}) jsou v archivu – do dotazu se načítají jen nalezené úseky.</p>` : ''}
         <p class="drobne">Opakované dotazy v jednom chatu jsou díky cachování podkladů výrazně levnější.${tok > 150000 ? ' <b class="varovani">Hodně podkladů – zvažte rozdělení na více agentů.</b>' : ''}${bajty > 22e6 ? ' <b class="varovani">Podklady přesahují limit jednoho dotazu, část se nepoužije.</b>' : ''}</p>`;
       $('#nahledAgent').innerHTML = `<h2>Jak ho uvidí uživatel</h2><div class="nahled-uvod">${agentZnak(a, 'velky')}<b>${esc(a.nazev || 'Nový agent')}</b><span>${esc(a.popis || 'Popis agenta')}</span><div class="navrhy">${(a.navrhy.length ? a.navrhy : ['Co umíš?']).slice(0, 3).map((t) => `<span class="navrh">${esc(t)}</span>`).join('')}</div></div>`;
     };
@@ -299,7 +324,7 @@
       + (zd.length ? `<div class="tabulka-obal"><table class="tabulka"><thead><tr><th>Název</th><th>Typ</th><th class="vpravo">Velikost</th><th class="vpravo">≈ Tokeny</th><th>Používá</th><th></th></tr></thead><tbody>${zd.map((z) => {
         const ag = pouzivaji(z.id);
         return `<tr data-id="${z.id}"><td><b>${esc(z.nazev)}</b>${z.popis ? `<small>${esc(z.popis)}</small>` : ''}${z.url ? `<small><a href="${esc(z.url)}" target="_blank" rel="noopener noreferrer">${esc(z.url)}</a></small>` : ''}</td>
-          <td><span class="stitek">${TYPY[z.typ] || esc(z.typ)}${z.url ? ' · web' : ''}</span></td><td class="vpravo">${velikost(z.velikost)}</td><td class="vpravo">${tisice(tokeny(z))}</td>
+          <td><span class="stitek">${TYPY[z.typ] || esc(z.typ)}${z.url ? ' · web' : ''}</span>${z.typ === 'pdf' && !z.textu ? ' <button class="odkaz" data-a="text-pdf" title="Vytáhne text z PDF, aby v něm agent mohl hledat">Připravit pro hledání</button>' : ''}</td><td class="vpravo">${velikost(z.velikost)}</td><td class="vpravo">${tisice(tokeny(z))}</td>
           <td>${ag.length ? ag.map((a) => `<span class="mini-agent">${agentZnak(a)}${esc(a.nazev)}</span>`).join('') : '<span class="drobne">—</span>'}</td>
           <td class="akce">${z.typ === 'text' ? `<button class="ikona mala" data-a="nahled" title="Zobrazit a upravit text">${IK.eye}</button>` : ''}<button class="ikona mala" data-a="upravit" title="Název a popis">${IK.edit}</button>${z.url ? `<button class="ikona mala" data-a="obnovit" title="Načíst stránku znovu">${IK.redo}</button>` : ''}<button class="ikona mala" data-a="smazat" title="Smazat">${IK.trash}</button></td></tr>`;
       }).join('')}</tbody></table></div>` : '<p class="drobne prazdne-txt">Zatím žádné zdroje.</p>')
@@ -314,6 +339,16 @@
       if (b.dataset.a === 'upravit') return dialogPopis(z);
       if (b.dataset.a === 'nahled') return dialogText(z);
       if (b.dataset.a === 'smazat') return smazatZdroj(z);
+      if (b.dataset.a === 'text-pdf') {
+        b.disabled = true; toast('Čtu text z PDF…');
+        try {
+          const d = await api('/api/admin/zdroje/obsah?id=' + encodeURIComponent(z.id));
+          const text = await pdfText(D.b64NaBuf(d.obsah));
+          if (!text.replace(/\[strana \d+\]/g, '').trim()) { toast('PDF nemá textovou vrstvu (sken) – uložte ho jako PDF s OCR a nahrajte znovu'); b.disabled = false; return; }
+          const r = await api('/api/admin/zdroje', { metoda: 'POST', telo: { id: z.id, text } }); nahradZdroj(r.zdroj); vykresli(); toast('Hotovo – agent v PDF najde text');
+        } catch (err) { toast(err.message); b.disabled = false; }
+        return;
+      }
       if (b.dataset.a === 'obnovit') {
         b.disabled = true;
         try { const d = await api('/api/admin/zdroje', { metoda: 'POST', telo: { id: z.id, nacistZnovu: true } }); nahradZdroj(d.zdroj); vykresli(); toast('Stránka načtena znovu'); } catch (err) { toast(err.message); b.disabled = false; }
@@ -352,6 +387,22 @@
       return c.toDataURL('image/jpeg', 0.85).split(',')[1];
     } finally { URL.revokeObjectURL(url); }
   }
+  // Textová vrstva PDF (pdf.js) – pro hledání v archivu agenta. Naskenované PDF bez textu vrátí jen značky stran.
+  let pdfjs = null;
+  async function pdfText(buf) {
+    if (!pdfjs) {
+      pdfjs = await import('https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs');
+      pdfjs.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+    }
+    const doc = await pdfjs.getDocument({ data: new Uint8Array(buf) }).promise;
+    const strany = [];
+    for (let i = 1; i <= Math.min(doc.numPages, 400); i++) {
+      const c = await (await doc.getPage(i)).getTextContent();
+      let t = ''; for (const it of c.items) t += (it.str || '') + (it.hasEOL ? '\n' : ' ');
+      strany.push(`[strana ${i}]\n` + t.replace(/[ \t]+/g, ' ').trim());
+    }
+    return strany.join('\n\n');
+  }
   async function pripravZdroj(f) {
     const p = pripona(f.name), typ = f.type || '';
     const zaklad = { druh: 'zdroj', nazev: bezPripony(f.name) };
@@ -360,7 +411,8 @@
       const buf = await f.arrayBuffer();
       const latin = new TextDecoder('latin1').decode(buf);
       const stran = (latin.match(/\/Type\s*\/Page(?![s\w])/g) || []).length || undefined;
-      return { ...zaklad, typ: 'pdf', mime: 'application/pdf', obsah: bufNaB64(buf), velikost: f.size, meta: { soubor: f.name, stran } };
+      const text = await pdfText(buf.slice(0)).catch(() => '');
+      return { ...zaklad, typ: 'pdf', mime: 'application/pdf', obsah: bufNaB64(buf), velikost: f.size, meta: { soubor: f.name, stran }, ...(text.replace(/\[strana \d+\]/g, '').trim() ? { text } : {}) };
     }
     if (typ.startsWith('image/') || ['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(p)) return { ...zaklad, typ: 'obrazek', mime: 'image/jpeg', obsah: await obrazekB64(f), meta: { soubor: f.name } };
     let text;

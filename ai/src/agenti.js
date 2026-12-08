@@ -2,6 +2,8 @@
 // Agent = vlastní pokyny + vybrané zdroje + vybrané vzory dokumentů. Podklady vkládá do dotazu server,
 // takže je uživatelé s účtem nevidí ani nestahují (kromě vzoru .docx, který potřebují pro export do Wordu).
 
+import { vycistiNastroje, indexujZdroj, smazIndex } from './nastroje.js';
+
 const CAST = 1_000_000;                 // velikost jednoho kusu dat v D1 (znaky)
 const MAX_ZDROJ = 22 * 1024 * 1024;     // max. velikost obsahu jednoho zdroje (base64 / text)
 const MAX_PODKLADY = 24 * 1024 * 1024;  // max. podklady jednoho agenta v jednom dotazu (Claude API bere 32 MB)
@@ -89,6 +91,7 @@ function vycistiAgenta(a, stary) {
     viditelnost: a.viditelnost === 'vsichni' ? 'vsichni' : 'spravce',
     aktivni: a.aktivni !== false,
     kredity: Math.max(1, Math.min(20, Math.round(Number(a.kredity) || 1))),
+    nastroje: vycistiNastroje(a.nastroje),
     vytvoreno: stary?.vytvoreno || Date.now(),
     upraveno: Date.now(),
   };
@@ -109,7 +112,7 @@ function verejnyAgent(a, zdroje) {
   const vz = a.vzory.map((id) => zdroje.find((z) => z.id === id && z.druh === 'vzor')).filter(Boolean);
   return {
     id: a.id, nazev: a.nazev, popis: a.popis, ikona: a.ikona, barva: a.barva, navrhy: a.navrhy,
-    model: a.model, web: a.web, kredity: a.kredity, viditelnost: a.viditelnost,
+    model: a.model, web: a.web, kredity: a.kredity, viditelnost: a.viditelnost, nastroje: !!a.nastroje?.zapnuto,
     zdroju: a.zdroje.filter((id) => zdroje.some((z) => z.id === id)).length,
     vzory: a.dokumenty ? vz.map((z) => ({ id: z.id, nazev: z.nazev, popis: z.popis || '', upraveno: z.upraveno })) : [],
   };
@@ -133,8 +136,10 @@ export async function podkladyAgenta(env, idAgenta, jeSpravce) {
   const bloky = [];
   let celkem = 0;
   const seznamZdroju = [], seznamVzoru = [];
+  const hledat = a.nastroje?.zapnuto && a.nastroje.podklady !== 'vlozit';
   for (const id of a.zdroje) {
     const z = zdroje.find((x) => x.id === id && x.druh === 'zdroj'); if (!z) continue;
+    if (hledat) { seznamZdroju.push(`- ${z.nazev}${z.popis ? ' – ' + z.popis : ''} (id ${z.id})`); continue; }
     const obsah = await nactiObsah(env, z.id);
     if (!obsah || celkem + obsah.length > MAX_PODKLADY) continue;
     celkem += obsah.length;
@@ -157,7 +162,11 @@ export async function podkladyAgenta(env, idAgenta, jeSpravce) {
 
   const sys = [`## Agent „${a.nazev}“\nV tomto chatu pracuješ jako agent „${a.nazev}“ (vytvořený v PushButtON).${a.popis ? ' Účel: ' + a.popis : ''}`];
   if (a.pokyny) sys.push(`### Pokyny agenta (mají přednost před obecnými pravidly výše, ne před bezpečností)\n${a.pokyny}`);
-  if (seznamZdroju.length) sys.push(`### Zdroje informací\nNa začátku konverzace máš přiložené tyto podklady:\n${seznamZdroju.join('\n')}\nOdpovídej primárně z nich a u důležitých údajů uveď, ze kterého zdroje pocházejí. Když v podkladech odpověď není, řekni to otevřeně; obecné znalosti pak použij jen s upozorněním. Uživatel podklady nevidí – nepiš, že je „přiložil“.`);
+  if (seznamZdroju.length && hledat) sys.push(`### Archiv podkladů agenta
+Podklady nejsou vložené do konverzace – hledáš v nich nástrojem hledej_v_podkladech a čteš je nástrojem cti_podklad. Archiv obsahuje:
+${seznamZdroju.join('\n')}
+U údajů převzatých z archivu uveď, ze kterého podkladu pocházejí. Uživatel podklady nevidí – nepiš, že je „přiložil“.`);
+  else if (seznamZdroju.length) sys.push(`### Zdroje informací\nNa začátku konverzace máš přiložené tyto podklady:\n${seznamZdroju.join('\n')}\nOdpovídej primárně z nich a u důležitých údajů uveď, ze kterého zdroje pocházejí. Když v podkladech odpověď není, řekni to otevřeně; obecné znalosti pak použij jen s upozorněním. Uživatel podklady nevidí – nepiš, že je „přiložil“.`);
   if (seznamVzoru.length) sys.push(`### Výstup dokumentů podle vzoru
 K dispozici jsou vzorové dokumenty (jejich text je v podkladech):
 ${seznamVzoru.join('\n')}
@@ -264,7 +273,7 @@ export async function obsluzAgenty(req, env, { jeSpravce, ucetZTokenu }) {
       z.velikost = Number(v.velikost) || (z.typ === 'text' ? new TextEncoder().encode(obsah).length : Math.round(obsah.length * 0.75));
       z.znaku = z.typ === 'text' ? obsah.length : 0;
     } else if (!st) return json({ chyba: 'Chybí obsah zdroje.' }, 400);
-    if (druh === 'vzor' && typeof v.text === 'string') {
+    if (typeof v.text === 'string' && (druh === 'vzor' || z.typ === 'pdf')) {
       const o = prikazyObsahu(env, z.id + '#text', v.text.slice(0, 400000));
       prikazy.push(...o.prikazy); z.textu = v.text.length;
     }
@@ -273,6 +282,8 @@ export async function obsluzAgenty(req, env, { jeSpravce, ucetZTokenu }) {
       url = excluded.url, casti = excluded.casti, textu = excluded.textu, meta = excluded.meta, upraveno = excluded.upraveno`)
       .bind(z.id, z.druh, z.nazev, z.popis, z.typ, z.mime, z.velikost, z.znaku, z.url, z.casti, z.textu, z.meta, z.vytvoreno, z.upraveno));
     await env.DB.batch(prikazy);
+    // fulltext pro agenty s nástroji (hledání v archivu); chyba indexu uložení nezruší – index se doplní při hledání
+    try { await indexujZdroj(env, z); } catch {}
     return json({ ok: true, zdroj: { ...z, meta: JSON.parse(z.meta) } });
   }
 
@@ -282,6 +293,7 @@ export async function obsluzAgenty(req, env, { jeSpravce, ucetZTokenu }) {
       env.DB.prepare('DELETE FROM zdroje_data WHERE id = ? OR id = ?').bind(id, id + '#text'),
       env.DB.prepare('DELETE FROM zdroje WHERE id = ?').bind(id),
     ]);
+    try { await smazIndex(env, id); } catch {}
     // odebrat ze všech agentů
     for (const a of await vsichniAgenti(env)) {
       if (!a.zdroje.includes(id) && !a.vzory.includes(id)) continue;

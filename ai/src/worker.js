@@ -6,6 +6,8 @@ import { obsluzUcty, ucetZTokenu, odectiKredit, vratKredit } from './ucty.js';
 import { obsluzAgenty, podkladyAgenta } from './agenti.js';
 import { obsluzPlatby } from './platby.js';
 import { obsluzLegislativu, balicekVz, aktualizuj, KREDITY_VZ } from './legislativa.js';
+import { obsluzMcp, nastrojeProDotaz, MCP_BETA } from './nastroje.js';
+import { agentniStream } from './stream.js';
 
 const MODELY = ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5'];
 const VYCHOZI_MODEL = 'claude-sonnet-5-5';
@@ -58,6 +60,9 @@ function sPodklady(zpravy, bloky) {
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
+
+    // MCP server s nástroji agentů – volá ho Claude API (MCP connector), ne prohlížeč
+    if (url.pathname.startsWith('/mcp/')) { const m = await obsluzMcp(req, env); if (m) return m; }
 
     // Ověření vlastního API klíče Anthropic (klíč zůstává v prohlížeči uživatele, server ho neukládá)
     if (url.pathname === '/api/ucet/klic-test' && req.method === 'POST') {
@@ -188,9 +193,26 @@ export default {
         telo.tools = [nastroj];
       }
 
+      // Agent s nástroji: archiv, předpisy, registry, Hlídač státu, web a výpočty – pracuje ve smyčce na straně Claude API
+      let nastroje = null;
+      if (agent?.agent?.nastroje?.zapnuto && !jenNazev) {
+        nastroje = await nastrojeProDotaz(env, agent.agent, { zaklad: env.ZAKLAD_URL || url.origin, omezit });
+        if (nastroje) {
+          if (model === 'claude-haiku-5-5') model = telo.model = VYCHOZI_MODEL; // nástroje s dynamickým filtrováním Haiku neumí
+          telo.tools = nastroje.tools;
+          if (nastroje.mcp_servers.length) telo.mcp_servers = nastroje.mcp_servers;
+          telo.system = [telo.system, nastroje.system].filter(Boolean).join('\n\n');
+          telo.max_tokens = Math.max(telo.max_tokens, Math.min(32000, strop));
+          if (!vstup.premysleni) telo.output_config = { effort: 'high' };
+        }
+      }
+
       // Když model žádost odmítne (stop_reason „refusal“), API ji samo zkusí na záložním modelu
       const hlavicky = { 'x-api-key': klicUzivatele || env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' };
-      if (model !== 'claude-haiku-5-5') { telo.fallbacks = 'default'; hlavicky['anthropic-beta'] = 'server-side-fallback-2026-07-01'; }
+      const bety = [];
+      if (model !== 'claude-haiku-5-5' && !nastroje) { telo.fallbacks = 'default'; bety.push('server-side-fallback-2026-07-01'); }
+      if (telo.mcp_servers) bety.push(MCP_BETA);
+      if (bety.length) hlavicky['anthropic-beta'] = bety.join(',');
 
       const odpoved = await fetch((env.ANTHROPIC_URL || 'https://api.anthropic.com') + '/v1/messages', { // ANTHROPIC_URL jen pro lokální testy
         method: 'POST',
@@ -213,6 +235,8 @@ export default {
 
       const hl = { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' };
       if (kredity !== null) hl['x-kredity'] = String(kredity);
+      // Agent: dlouhou práci API přeruší (pause_turn) – server ji sám navazuje, prohlížeč dostane jeden souvislý stream
+      if (nastroje) return new Response(agentniStream(odpoved, telo, hlavicky, env, ctx, nastroje.kroku), { headers: hl });
       return new Response(odpoved.body, { headers: hl });
     }
 

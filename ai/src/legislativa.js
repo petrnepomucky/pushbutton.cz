@@ -28,6 +28,26 @@ export const PREDPISY = {
   v345: { stale: '/sb/2023/345', nazev: 'Vyhláška č. 345/2023 Sb. – uveřejňování formulářů', cely: true },
   v260: { stale: '/sb/2016/260', nazev: 'Vyhláška č. 260/2016 Sb. – elektronické nástroje a úkony', cely: true },
   oz: { stale: '/sb/2012/89', nazev: 'Zákon č. 89/2012 Sb., občanský zákoník' },
+  // Předpisy pro technické zprávy a specifikace (agent je čte nástrojem predpis_hledej / predpis_ustanoveni, do dotazu se nevkládají)
+  sz: { stale: '/sb/2021/283', nazev: 'Zákon č. 283/2021 Sb., stavební zákon', tz: true },
+  v146: { stale: '/sb/2024/146', nazev: 'Vyhláška č. 146/2024 Sb., o požadavcích na výstavbu', tz: true },
+  v131: { stale: '/sb/2024/131', nazev: 'Vyhláška č. 131/2024 Sb., o dokumentaci staveb', tz: true },
+  bozp: { stale: '/sb/2006/309', nazev: 'Zákon č. 309/2006 Sb., o zajištění dalších podmínek BOZP', tz: true },
+  nv591: { stale: '/sb/2006/591', nazev: 'Nařízení vlády č. 591/2006 Sb., o minimálních požadavcích na BOZP na staveništích', tz: true },
+  nv362: { stale: '/sb/2005/362', nazev: 'Nařízení vlády č. 362/2005 Sb., o BOZP při práci ve výškách', tz: true },
+  zp: { stale: '/sb/2006/262', nazev: 'Zákon č. 262/2006 Sb., zákoník práce', tz: true },
+  vtz: { stale: '/sb/2021/250', nazev: 'Zákon č. 250/2021 Sb., o bezpečnosti práce v souvislosti s provozem vyhrazených technických zařízení', tz: true },
+  nv190: { stale: '/sb/2022/190', nazev: 'Nařízení vlády č. 190/2022 Sb., o vyhrazených technických elektrických zařízeních', tz: true },
+  nv191: { stale: '/sb/2022/191', nazev: 'Nařízení vlády č. 191/2022 Sb., o vyhrazených technických tlakových zařízeních', tz: true },
+  nv192: { stale: '/sb/2022/192', nazev: 'Nařízení vlády č. 192/2022 Sb., o vyhrazených technických zdvihacích zařízeních', tz: true },
+  nv193: { stale: '/sb/2022/193', nazev: 'Nařízení vlády č. 193/2022 Sb., o vyhrazených technických plynových zařízeních', tz: true },
+  v194: { stale: '/sb/2022/194', nazev: 'Vyhláška č. 194/2022 Sb., o odborné způsobilosti v elektrotechnice', tz: true },
+  tpv: { stale: '/sb/1997/22', nazev: 'Zákon č. 22/1997 Sb., o technických požadavcích na výrobky', tz: true },
+  odpady: { stale: '/sb/2020/541', nazev: 'Zákon č. 541/2020 Sb., o odpadech', tz: true },
+  metr: { stale: '/sb/1990/505', nazev: 'Zákon č. 505/1990 Sb., o metrologii', tz: true },
+  v345m: { stale: '/sb/2002/345', nazev: 'Vyhláška č. 345/2002 Sb., měřidla k povinnému ověřování', tz: true },
+  po: { stale: '/sb/1985/133', nazev: 'Zákon č. 133/1985 Sb., o požární ochraně', tz: true },
+  v246: { stale: '/sb/2001/246', nazev: 'Vyhláška č. 246/2001 Sb., o požární prevenci', tz: true },
 };
 
 // ───────── druhy, režimy a dokumenty (stejné klíče má app.js) ─────────
@@ -257,6 +277,42 @@ async function paragrafy(env, id) {
   cache.set(id, v);
   return v;
 }
+// ───────── předpisy pro nástroje agenta (hledání a čtení ustanovení na vyžádání) ─────────
+export { paragrafy, bezDiakritiky };
+
+// Libovolný předpis Sbírky („183/2006“, „/sb/2006/183“): z katalogu, nebo jednorázově stažený z e-Sbírky a uložený do D1
+export async function predpisPodleOznaceni(env, oznaceni) {
+  await schema(env);
+  const o = String(oznaceni || '').trim().toLowerCase();
+  if (PREDPISY[o]) return { id: o, ...(await paragrafy(env, o)) };
+  const m = o.match(/(\d{1,4})\s*\/\s*(\d{4})/) || o.match(/sb\/(\d{4})\/(\d{1,4})/);
+  if (!m) return null;
+  const [cislo, rok] = o.includes('sb/') ? [m[2], m[1]] : [m[1], m[2]];
+  const stale = `/sb/${rok}/${cislo}`;
+  const zKatalogu = Object.entries(PREDPISY).find(([, p]) => p.stale === stale);
+  if (zKatalogu) { const v = await paragrafy(env, zKatalogu[0]); if (v) return { id: zKatalogu[0], ...v }; }
+  const id = 'x' + stale;
+  const s = await env.DB.prepare('SELECT stazeno, overeno FROM leg_predpisy WHERE id = ?').bind(id).first();
+  if (s?.stazeno && Date.now() - s.overeno < 7 * 24 * 3600 * 1000) return { id, ...(await paragrafy(env, id)) };
+  // stažení: aktuální znění + nejvýš 6 stránek fragmentů (běžná vyhláška má 1–2)
+  const { data, zdroj } = await esbirka(env, `/dokumenty-sbirky/${enc(stale)}`);
+  const zneni = data.staleUrl || stale;
+  const stav = {}; let vse = [];
+  for (let st = 0, stranek = 1; st < Math.min(stranek, 6); st++) {
+    const { data: f } = await esbirka(env, `/dokumenty-sbirky/${enc(zneni)}/fragmenty?cisloStranky=${st}`);
+    stranek = Math.max(1, Number(f.pocetStranek) || 1);
+    vse = vse.concat(zpracujFragmenty(f.seznam, stav));
+  }
+  if (stav.p) vse.push(stav.p);
+  if (!vse.length) return null;
+  await ulozCasti(env, id, JSON.stringify(vse));
+  await env.DB.prepare(`INSERT INTO leg_predpisy (id, zneni, citace, ucinnost, stazeno, overeno, zdroj) VALUES (?1, ?2, ?3, ?4, ?5, ?5, ?6)
+    ON CONFLICT(id) DO UPDATE SET zneni = ?2, citace = ?3, ucinnost = ?4, stazeno = ?5, overeno = ?5, zdroj = ?6, chyba = NULL`)
+    .bind(id, zneni, data.uplnaCitace || `Předpis č. ${cislo}/${rok} Sb.`, data.datumUcinnostiZneniOd || data.datumUcinnostiOd || '', Date.now(), zdroj).run();
+  cache.delete(id);
+  return { id, ...(await paragrafy(env, id)) };
+}
+
 const vypis = (pp) => pp.map((p) => `${p.o}${p.n ? ' – ' + p.n : ''}\n${p.t}`).join('\n\n');
 const vRozsahu = (p, od, doo) => { const n = parseInt(p.c, 10); return n >= od && n <= doo; };
 

@@ -356,3 +356,6 @@ select.agent-vyber { font-weight: 550; color: var(--text); max-width: 190px; }
 .vlastni-klic h4 { margin: 0 0 4px; font-size: 14px; font-weight: 650; }
 .vlastni-klic .radek { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .vlastni-klic input { flex: 1; min-width: 180px; height: 34px; padding: 0 10px; border: 1px solid var(--linka2); border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; }
+/* kroky agenta s nástroji */
+.hledani-krok.chyba-krok { color: var(--text3); text-decoration: line-through; text-decoration-color: var(--text3); }
+.agent-kroky > .hledani-krok { margin: 6px 0 6px 4px; }
