@@ -595,11 +595,12 @@
         ${verzeHtml(z, i)}
         <button class="odkaz" data-akce="kopirovat" data-i="${i}">${IK.copy} Kopírovat</button>
         ${vzory.length ? `<button class="odkaz" data-akce="word" data-i="${i}" title="Stáhnout jako Word ve vzorovém dokumentu">${IK.doc} Word</button>` : ''}
+        ${maRozpocet(z) ? `<button class="odkaz" data-akce="excel" data-i="${i}" title="Slepý rozpočet do Excelu – se vzorci, žluté buňky pro ceny uchazeče">${IK.doc} Excel</button>` : ''}
         ${i === u.zpravy.length - 1 ? `<button class="odkaz" data-akce="znovu" data-i="${i}">${IK.redo} Znovu</button>` : ''}
         <span class="model">${esc(MODELY[z.model] || '')}</span></div>` : '';
     if (r.typ === 'dokument') {
       const vz = najdiVzor(u, r.vzor);
-      const hlava = `<div class="dok-hlava">${IK.doc}<span><b>Dokument</b>${vz ? ` · vzor ${esc(vz.nazev)}` : ''}</span>${!z.bezi && vz ? `<button class="tl hlavni-tl" data-akce="word" data-i="${i}">Stáhnout Word</button>` : z.bezi ? '<small>píšu…</small>' : ''}</div>`;
+      const hlava = `<div class="dok-hlava">${IK.doc}<span><b>Dokument</b>${vz ? ` · vzor ${esc(vz.nazev)}` : ''}</span>${!z.bezi && maRozpocet(z) ? `<button class="tl" data-akce="excel" data-i="${i}">Rozpočet Excel</button>` : ''}${!z.bezi && vz ? `<button class="tl hlavni-tl" data-akce="word" data-i="${i}">Stáhnout Word</button>` : z.bezi ? '<small>píšu…</small>' : ''}</div>`;
       return `<div class="zp ai" data-i="${i}">${premysleniHtml(z)}${r.uvod ? `<div class="md">${mdChat(r.uvod)}</div>` : ''}<div class="dok">${hlava}<div class="md dok-telo">${mdChat(r.telo || '')}${z.bezi ? '<span class="kurzor"></span>' : ''}</div></div>${zdrojeHtml(z)}${chyba}${akce}</div>`;
     }
     return `<div class="zp ai${r.typ === 'dotaz' ? ' dotaz' : ''}" data-i="${i}">${premysleniHtml(z)}<div class="md">${mdChat(r.telo || '')}${z.bezi ? '<span class="kurzor"></span>' : ''}</div>${zdrojeHtml(z)}${chyba}${akce}</div>`;
@@ -688,6 +689,7 @@
     if (b.dataset.akce === 'kopirovat') { const t = rozeber(z).telo; kopirujText(t, mdHtml(t)); }
     else if (b.dataset.akce === 'znovu') znovu(aktivni);
     else if (b.dataset.akce === 'word') nabidniVzory(b, aktivni, z);
+    else if (b.dataset.akce === 'excel') stahniRozpocet(aktivni, z);
   });
   $('#sloupec').addEventListener('input', (e) => {
     if (e.target.id !== 'vzHledat') return;
@@ -977,6 +979,22 @@
     }
     vzoryCache.set(v.id, { upraveno, buf });
     return buf;
+  }
+  // Slepý rozpočet z tabulky v odpovědi → .xlsx (barvy PS pro pracovníky Pražských služeb)
+  const rozpocty = new Map(); // text odpovědi → rozbor (null = rozpočet není)
+  function rozpocetZ(z) {
+    if (!window.Rozpocet || !z?.text) return null;
+    if (!rozpocty.has(z.text)) { let m = null; try { m = window.Rozpocet.najdi(rozeber(z).telo); } catch {} rozpocty.set(z.text, m); if (rozpocty.size > 200) rozpocty.delete(rozpocty.keys().next().value); }
+    return rozpocty.get(z.text);
+  }
+  const maRozpocet = (z) => !!rozpocetZ(z);
+  async function stahniRozpocet(u, z) {
+    const m = rozpocetZ(z); if (!m) return toast('V odpovědi není tabulka rozpočtu (sloupce MJ a Množství)');
+    try {
+      const blob = await window.Rozpocet.xlsx(m, { ps: jePS(), firma: N.firma, autor: N.jmeno, funkce: N.funkce, nazev: u.nazev, datum: S.datumCz() });
+      stahni(blob, window.Dokumenty.nazevSouboru(S.prostyText('Slepý rozpočet ' + (m.akce || m.titul || u.nazev || ''))).replace(/\.docx$/i, '.xlsx'));
+      toast('Rozpočet stažen');
+    } catch (e) { toast('Excel se nepodařilo vytvořit: ' + e.message); }
   }
   async function stahniWord(u, z, vz) {
     const r = rozeber(z);

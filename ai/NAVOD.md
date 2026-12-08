@@ -69,6 +69,10 @@ Dlouhou práci API přeruší (`pause_turn`) – worker ji sám naváže (`src/s
 
 Kód: `src/nastroje.js` (MCP server, nástroje, sestavení dotazu), `src/stream.js` (souvislý stream přes víc požadavků), `public/predlohy.js` (předloha agenta TZ).
 
+## Slepý rozpočet do Excelu
+
+U každé odpovědi, která obsahuje tabulku položek se sloupci **MJ** a **Množství**, je tlačítko **Excel** (u dokumentu „Rozpočet Excel“). Stáhne `.xlsx` podle šablony slepého rozpočtu: list „List1“, skryté okrajové sloupce A a J, hlavička, identifikace (název akce a místo plnění se převezmou z textu, zpracovatel a datum z Nastavení), pokyn pro uchazeče, oddíly, **žluté buňky pro jednotkové ceny** (jediné odemčené – list je zamčený bez hesla), `Cena celkem = IFERROR(Množství × Jedn. cena; 0)`, rekapitulace bez DPH / DPH 21 % / vč. DPH, podpisový blok a **Podmínky nabídky** (6 standardních + podmínky navíc z odpovědi, např. BOZP). Pracovníci Pražských služeb dostanou barvy a zadavatele PS, ostatní neutrální vzhled s názvem firmy z Nastavení. Řádky oddílů se poznají podle tučného textu nebo písmene (A., B.); řádky „Celkem“ z tabulky se vynechají. Kód: `public/rozpocet.js`.
+
 ## Pracovníci Pražských služeb – Word v šabloně PS
 
 Uživatelé s e-mailem `@psas.cz` (a správce s firmou „Pražské služby“ v nastavení) mají u každé odpovědi tlačítko **Word**, které vloží text do šablony PS (`public/sablona-ps.docx`: zelené a oranžové záhlaví, zelené nadpisy, tabulky se zelenou hlavičkou, zápatí s číslem stránky, blok „Zpracoval“). AI se u dokumentů na konci zeptá, zda je chtějí rovnou ve Wordu, a po souhlasu napíše dokument se značkou `[[DOKUMENT: Pražské služby]]`. Šablonu generuje skript `sablona-ps.py` (python-docx).
