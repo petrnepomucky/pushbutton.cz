@@ -42,6 +42,14 @@ Na úvodní obrazovce chatu je panel **Veřejné zakázky**: druh zakázky (stav
 - **Normy ČSN** nejsou volně k dispozici: AI je cituje jen číslem s doložkou „nebo rovnocenné“ a upozorní na ověření. Normy, na které máte licenci, můžete přidat jako zdroj agenta v /admin.
 - Doplnění dalšího předpisu nebo dokumentu: katalog `PREDPISY` a `DOKUMENTY` v `src/legislativa.js`, dlaždice v `VZ.dokumenty` v `public/app.js` (stejné klíče).
 
+## Pracovníci Pražských služeb – Word v šabloně PS
+
+Uživatelé s e-mailem `@psas.cz` (a správce s firmou „Pražské služby“ v nastavení) mají u každé odpovědi tlačítko **Word**, které vloží text do šablony PS (`public/sablona-ps.docx`: zelené a oranžové záhlaví, zelené nadpisy, tabulky se zelenou hlavičkou, zápatí s číslem stránky, blok „Zpracoval“). AI se u dokumentů na konci zeptá, zda je chtějí rovnou ve Wordu, a po souhlasu napíše dokument se značkou `[[DOKUMENT: Pražské služby]]`. Šablonu generuje skript `sablona-ps.py` (python-docx).
+
+## Chybějící údaje v odpovědích
+
+AI nepíše do textu značky typu [doplnit]. Za chybějící údaj navrhne obvyklou hodnotu, označí ji poznámkou (¹, ²…) a poznámky dá na konec pod čáru. U zásadních chybějících údajů se zeptá se 2–3 návrhy odpovědí.
+
 ## Kód
 
 - `public/index.html`, `public/app.js`, `public/app.css` – aplikace v prohlížeči; `public/markdown.js` – převod Markdownu na HTML a čtení příloh Word.

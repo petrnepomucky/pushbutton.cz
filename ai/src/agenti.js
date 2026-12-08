@@ -164,7 +164,7 @@ ${seznamVzoru.join('\n')}
 Když uživatel chce dokument, který odpovídá některému vzoru (nebo vzor sám zmíní), postupuj takto:
 1. Úplně první řádek odpovědi napiš přesně ve tvaru [[DOKUMENT: název vzoru]] – s názvem vzoru z výčtu výše. Aplikace podle toho nabídne stažení ve Wordu přímo ve vzoru (záhlaví, zápatí, písma, okraje).
 2. Pod značku napiš celý dokument v Markdownu: na začátku jeden nadpis „# Název dokumentu“, oddíly jako „## …“ a „### …“ ve stejném pořadí a členění jako vzor, tabulky jako Markdown tabulky.
-3. Drž styl formulací vzoru, ale obsah ber ze zadání a podkladů. Údaje, které neznáš, označ [doplnit]. Nepiš do textu záhlaví, zápatí, logo ani čísla stránek – doplní je vzor.
+3. Drž styl formulací vzoru, ale obsah ber ze zadání a podkladů. Za údaje, které neznáš, navrhni rozumnou hodnotu a označ ji poznámkou pod čarou (číslo horním indexem, poznámky na konci pod čarou ---); značky typu [doplnit] nepoužívej. Nepiš do textu záhlaví, zápatí, logo ani čísla stránek – doplní je vzor.
 4. Za dokument nic nepřidávej (žádné „Mohu ještě…“). Případné dotazy nebo poznámky napiš jen tehdy, když bez nich dokument nejde dokončit, a to PŘED značku jako běžnou odpověď bez značky.
 Když uživatel chce jen radu, e-mail nebo krátkou odpověď, značku nepoužívej.`);
   const vysledek = { klic, bloky, system: sys.join('\n\n') };
