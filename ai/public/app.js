@@ -938,15 +938,16 @@
   async function nactiVzor(v) {
     const c = vzoryCache.get(v.id);
     if (c && c.upraveno === v.upraveno) return c.buf;
-    let buf;
+    let buf, upraveno = v.upraveno;
     if (v.url) { const r = await fetch(v.url); if (!r.ok) throw new Error(`šablona nedostupná (${r.status})`); buf = await r.arrayBuffer(); }
     else {
       const r = await fetch('/api/vzor?id=' + encodeURIComponent(v.id), { headers: authHl() });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.chyba || `chyba ${r.status}`);
       buf = window.Dokumenty.b64NaBuf(d.data);
+      upraveno = d.upraveno;
     }
-    vzoryCache.set(v.id, { upraveno: d.upraveno, buf });
+    vzoryCache.set(v.id, { upraveno, buf });
     return buf;
   }
   async function stahniWord(u, z, vz) {
