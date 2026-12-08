@@ -2,7 +2,7 @@
 // Drží API klíč v tajnosti a přeposílá dotazy z prohlížeče do Claude API.
 // Statické soubory (stránka) obsluhuje Cloudflare z ./public.
 
-import { obsluzUcty, ucetZTokenu, odectiKredit, vratKredit } from './ucty.js';
+import { obsluzUcty, ucetZTokenu, odectiKredit, vratKredit, jeNeomezeny } from './ucty.js';
 import { obsluzAgenty, podkladyAgenta } from './agenti.js';
 import { obsluzPlatby } from './platby.js';
 import { obsluzLegislativu, balicekVz, aktualizuj, KREDITY_VZ } from './legislativa.js';
@@ -149,7 +149,8 @@ export default {
       const spatnyKlic = ucet && vstup.vlastniKlic && !klicUzivatele;
       delete vstup.vlastniKlic;
       if (spatnyKlic) return json({ chyba: 'Vlastní API klíč nemá správný tvar. Opravte ho v Nastavení.' }, 400);
-      const omezit = ucet && !klicUzivatele;
+      // Účty z NEOMEZENE_UCTY (např. vedoucí) se chovají jako vlastní klíč: bez kreditů a bez omezení
+      const omezit = ucet && !klicUzivatele && !jeNeomezeny(env, ucet);
       // Účty bez vlastního klíče: bez modelu Opus, kratší odpovědi, méně hledání
       if (omezit && model === 'claude-opus-5-5') model = VYCHOZI_MODEL;
       const strop = omezit ? 16000 : MAX_TOKENU;
