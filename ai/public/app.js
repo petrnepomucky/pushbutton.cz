@@ -572,7 +572,7 @@
     const chyba = z.chyba ? `<div class="zp-chyba">${esc(z.chyba)} <button class="odkaz" data-akce="znovu" data-i="${i}">${IK.redo} Zkusit znovu</button></div>` : '';
     const r = rozeber(z);
     if (z.bezi && !r.telo) return `<div class="zp ai" data-i="${i}">${premysleniHtml(z)}${z.premysleni || z.hledani ? '' : '<div class="premyslim"><i class="bezi-tecka"></i> Přemýšlím…</div>'}</div>`;
-    const vzory = agentPodle(u.agent)?.vzory || [];
+    const vzory = vzoryChatu(u);
     const akce = z.text && !z.bezi ? `<div class="zp-akce">
         ${verzeHtml(z, i)}
         <button class="odkaz" data-akce="kopirovat" data-i="${i}">${IK.copy} Kopírovat</button>
@@ -738,7 +738,9 @@
   function systemovyPokyn() {
     const kdo = N.jmeno ? `Uživatel: ${N.jmeno}${N.funkce ? ', ' + N.funkce : ''}${N.firma ? ', ' + N.firma : ''}.` : '';
     const zaklad = [`Jsi PushButtON, pracovní AI asistent, kterého vytvořil PushButton. Dnes je ${S.datumCz()}.`, kdo, 'Odpovídej česky, pokud uživatel nepíše jinak. Věcně, přesně, bez úvodních frází typu „Jistě“. Údaje si nevymýšlej.',
-      'Když neznáš jméno konkrétní osoby (kolegy, adresáta, dodavatele, vedoucího), nevymýšlej ho a nevkládej místo něj zástupnou značku – piš obecně bez jména (např. „kolega z provozu“, „odpovědný pracovník“, „vedení střediska“, oslovení „Dobrý den,“). Text tak bude rovnou použitelný a uživatel si ho případně upraví. Značku [doplnit] použij jen u věcných údajů, bez kterých výstup nedává smysl (částky, data, čísla smluv, rozměry).',
+      'Když neznáš jméno konkrétní osoby (kolegy, adresáta, dodavatele, vedoucího), nevymýšlej ho a nevkládej místo něj zástupnou značku – piš obecně bez jména (např. „kolega z provozu“, „odpovědný pracovník“, „vedení střediska“, oslovení „Dobrý den,“). Text tak bude rovnou použitelný a uživatel si ho případně upraví.',
+      'Chybějící údaje: do textu nikdy nepiš pokyny ani zástupné značky typu [doplnit], „DOPLNIT“ nebo „upravte podle potřeby“. Místo toho vždy navrhni konkrétní, rozumnou hodnotu nebo formulaci (obvyklou pro daný typ dokumentu a situaci) a označ ji číslem poznámky horním indexem (¹, ², ³…). Poznámky uveď na konci textu pod vodorovnou čarou (---) v krátké sekci **Poznámky**: z čeho návrh vychází a co je dobré ověřit. Když chybí údaj tak zásadní, že bez něj nejde rozumně pokračovat (např. předmět nebo rozsah zakázky), napiš nejdřív, co můžeš, a na konci se zeptej – vždy se 2–3 konkrétními návrhy odpovědí, ze kterých si uživatel vybere.',
+      jePS() ? 'Uživatel je pracovník Pražských služeb, a.s. Když tvoje odpověď obsahuje text dokumentu (zpráva, dopis, poptávka, záznam, technický nebo jiný úřední text), zeptej se na úplném konci jednou krátkou větou, zda ho chce rovnou ve Wordu v šabloně Pražských služeb. Když souhlasí, napiš dokument znovu celý a začni ho samostatným řádkem [[DOKUMENT: Pražské služby]]; do takového dokumentu už nedávej žádné otázky ani komentáře k uživateli, jen text dokumentu (včetně případných poznámek pod čarou). Název dokumentu napiš jako nadpis „#“. Údaje o zpracovateli a datum doplní šablona sama.' : '',
       webZapnuty() ? 'Máš k dispozici hledání na webu. Použij ho, když otázka vyžaduje aktuální nebo ověřitelné údaje (ceny, předpisy, kontakty, novinky); české zdroje upřednostni. Fakta z webu opírej o citace.' : '',
       N.pokyny ? `Osobní pokyny uživatele (dodržuj je, pokud neodporují zadání):\n${N.pokyny}` : ''];
     return [...zaklad, 'Formátuj Markdownem: krátké odstavce, nadpisy ##, odrážky, tučné zvýraznění a tabulky. Nepiš HTML. Programový kód jen když o něj uživatel výslovně žádá. Když uživatel chce e-mail, dopis nebo dokument, napiš rovnou celý text, který si může zkopírovat.'].filter(Boolean).join('\n\n');
@@ -922,8 +924,12 @@
     if (aktivni && aktivni.zpravy.length) return;
     vykresliPrepinace(); vykresliKonverzaci(); $('#dotaz').focus();
   });
+  // Vestavěná šablona Pražských služeb pro jejich pracovníky (e-mail @psas.cz nebo firma v nastavení)
+  const VZOR_PS = { id: 'ps-vestaveny', nazev: 'Pražské služby', popis: 'Šablona v barvách PS se záhlavím a zápatím', url: '/sablona-ps.docx', upraveno: 1 };
+  const jePS = () => /@psas\.cz$/i.test((!heslo && ucet?.email) || '') || /pra[žz]sk[ée]\s+slu[žz]by/i.test(N.firma || '');
+  const vzoryChatu = (u) => [...(agentPodle(u?.agent)?.vzory || []), ...(jePS() ? [VZOR_PS] : [])];
   function najdiVzor(u, nazev) {
-    const vz = agentPodle(u?.agent)?.vzory || [];
+    const vz = vzoryChatu(u);
     if (!vz.length) return null;
     const n = bezDiakr(nazev || '').replace(/[„“"']/g, '').trim();
     return vz.find((v) => bezDiakr(v.nazev) === n) || vz.find((v) => n && (bezDiakr(v.nazev).includes(n) || n.includes(bezDiakr(v.nazev)))) || (vz.length === 1 ? vz[0] : null);
@@ -932,10 +938,14 @@
   async function nactiVzor(v) {
     const c = vzoryCache.get(v.id);
     if (c && c.upraveno === v.upraveno) return c.buf;
-    const r = await fetch('/api/vzor?id=' + encodeURIComponent(v.id), { headers: authHl() });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.chyba || `chyba ${r.status}`);
-    const buf = window.Dokumenty.b64NaBuf(d.data);
+    let buf;
+    if (v.url) { const r = await fetch(v.url); if (!r.ok) throw new Error(`šablona nedostupná (${r.status})`); buf = await r.arrayBuffer(); }
+    else {
+      const r = await fetch('/api/vzor?id=' + encodeURIComponent(v.id), { headers: authHl() });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.chyba || `chyba ${r.status}`);
+      buf = window.Dokumenty.b64NaBuf(d.data);
+    }
     vzoryCache.set(v.id, { upraveno: d.upraveno, buf });
     return buf;
   }
@@ -951,7 +961,7 @@
     } catch (e) { toast('Dokument se nepodařilo vytvořit: ' + e.message); }
   }
   function nabidniVzory(btn, u, z) {
-    const r = rozeber(z), vz = agentPodle(u.agent)?.vzory || [];
+    const r = rozeber(z), vz = vzoryChatu(u);
     const zvoleny = r.typ === 'dokument' ? najdiVzor(u, r.vzor) : null;
     if (zvoleny || vz.length === 1) return stahniWord(u, z, zvoleny || vz[0]);
     const menu = $('#menuVzory');
