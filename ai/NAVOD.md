@@ -54,11 +54,11 @@ Soubory se upravují přímo tady, nic se nikam nekopíruje. Předchozí verze j
 
 ## Účty s kredity (pro ostatní uživatele)
 
-Kdokoli si v přihlašovacím okně může **založit účet** (jméno, e-mail, heslo, nepovinně k čemu ho chce). Účet pak čeká na schválení:
+Kdokoli si v přihlašovacím okně může **založit účet** (jméno, e-mail, heslo, nepovinně k čemu ho chce). Účet je **hned aktivní** se **5 kredity**, schvalování není. Proti zneužití platí limit 3 registrace z jedné IP adresy za 24 hodin.
 
-- Správci přijde **e-mail** na `skriptuje-05potreba@icloud.com` s tlačítkem „Otevřít a schválit“. Odkaz otevře stránku s údaji a tlačítky **Schválit / Zamítnout**. Samotné otevření odkazu nic nezmění, takže náhled v poště účet omylem neschválí.
-- Stejné žádosti jsou i v aplikaci: **Nastavení → Účty** (vidí jen správce přihlášený heslem). Tam jde také **dobíjet kredity** (+5, +20, jiný počet), blokovat a mazat účty.
-- Po schválení má účet **5 kreditů**. 1 kredit = 1 dotaz, pojmenování chatu kredit nestojí a chyba Claude API se vrací.
+- Správci přijde o novém účtu **e-mail** na `skriptuje-05potreba@icloud.com` s tlačítkem „Zobrazit účet“. Na stránce jde účet **zablokovat** (a zase odblokovat). Samotné otevření odkazu nic nezmění.
+- Všechny účty jsou i v aplikaci: **Nastavení → Účty** (vidí jen správce přihlášený heslem). Tam jde také **dobíjet kredity** (+5, +20, jiný počet), blokovat a mazat účty.
+- 1 kredit = 1 dotaz, pojmenování chatu kredit nestojí a chyba Claude API se vrací.
 - Uživatel s účtem nemá model Přesný (Opus), odpověď má nejvýš 16 000 tokenů a hledání na webu nejvýš 3 dotazy. Jeho chaty zůstávají jen v jeho prohlížeči. Do synchronizovaných chatů správce (`/api/data`) přístup nemá.
 - V cizím prohlížeči se místo výchozích údajů správce (jméno, funkce, firma) použije jméno z účtu.
 - Tabulky `ucty` a `relace` si worker v D1 vytvoří sám při prvním použití.

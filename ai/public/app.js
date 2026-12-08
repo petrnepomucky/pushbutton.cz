@@ -176,11 +176,11 @@
           <input type="password" id="uHeslo" autocomplete="current-password" placeholder="Heslo" required>
           <div class="hlaseni"></div>
           <button class="tl hlavni-tl plne" type="submit">Přihlásit</button>
-          <p class="drobne">Nemáte účet? <button type="button" class="odkaz" data-na="registrace">Založit účet</button><br>Po schválení dostanete 5 kreditů na vyzkoušení.</p>
+          <p class="drobne">Nemáte účet? <button type="button" class="odkaz" data-na="registrace">Založit účet</button><br>Hned po registraci dostanete 5 kreditů na vyzkoušení.</p>
           <p class="drobne"><button type="button" class="odkaz" data-na="heslo">Přihlášení správce</button></p>
         </form>
         <form class="prihl-pohled skryt" data-pohled="registrace" id="formRegistrace">
-          <p>Nový účet. Po schválení dostanete 5 kreditů – 1 kredit = 1 dotaz.</p>
+          <p>Nový účet. Hned po registraci dostanete 5 kreditů – 1 kredit = 1 dotaz.</p>
           <p class="drobne">Na vašich dotazech a dokumentech se AI netrénuje a chaty zůstávají ve vašem prohlížeči. <a href="/ochrana-dat.html" target="_blank" rel="noopener">Jak chráníme data</a></p>
           <input id="rJmeno" autocomplete="name" placeholder="Jméno a příjmení" required>
           <input type="email" id="rEmail" autocomplete="email" placeholder="E-mail" required>

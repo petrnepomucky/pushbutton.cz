@@ -3,7 +3,6 @@
 
 const KREDITY_START = 5;
 const RELACE_DNI = 90;
-const MAX_CEKAJICICH = 50;
 const MAX_REGISTRACI_IP = 3; // za 24 h
 
 const enc = new TextEncoder();
@@ -42,6 +41,8 @@ async function schema(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS relace (token TEXT PRIMARY KEY, ucet TEXT NOT NULL, vyprsi INTEGER NOT NULL)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS relace_ucet ON relace (ucet)'),
   ]);
+  // Schvalování účtů je zrušené: účty, které na něj ještě čekaly, se aktivují se startovními kredity
+  await env.DB.prepare("UPDATE ucty SET stav = 'aktivni', schvaleno = ?, kredity = kredity + ? WHERE stav = 'ceka'").bind(Date.now(), KREDITY_START).run();
   schemaHotovo = true;
 }
 
@@ -74,16 +75,16 @@ async function upozorniSpravce(env, u, zaklad) {
   if (!env.POSTA) return;
   const k = await podpis(env, u.id);
   const odkaz = `${zaklad}/api/ucet/rozhodni?id=${u.id}&k=${k}`;
-  const text = `Nový účet v PushButtON čeká na schválení.\n\nJméno: ${u.jmeno}\nE-mail: ${u.email}\nPoznámka: ${u.poznamka || '—'}\n\nSchválit nebo zamítnout: ${odkaz}\n\nPo schválení dostane ${KREDITY_START} kreditů. Kredity dobijete v Nastavení aplikace → Účty.`;
+  const text = `V PushButtON vznikl nový účet a je rovnou aktivní (${KREDITY_START} kreditů).\n\nJméno: ${u.jmeno}\nE-mail: ${u.email}\nPoznámka: ${u.poznamka || '—'}\n\nZablokovat ho můžete tady: ${odkaz}\nnebo v Nastavení aplikace → Účty.`;
   const html = `<div style="font-family:-apple-system,Segoe UI,Arial,sans-serif;font-size:15px;color:#1c1c1a;max-width:480px">
-    <p style="margin:0 0 14px"><b>Nový účet čeká na schválení</b></p>
+    <p style="margin:0 0 14px"><b>Nový účet – je rovnou aktivní</b></p>
     <table style="border-collapse:collapse;margin:0 0 18px;font-size:14px">
       <tr><td style="padding:3px 14px 3px 0;color:#77756e">Jméno</td><td>${esc(u.jmeno)}</td></tr>
       <tr><td style="padding:3px 14px 3px 0;color:#77756e">E-mail</td><td>${esc(u.email)}</td></tr>
       <tr><td style="padding:3px 14px 3px 0;color:#77756e;vertical-align:top">Poznámka</td><td>${esc(u.poznamka || '—')}</td></tr>
     </table>
-    <a href="${esc(odkaz)}" style="display:inline-block;background:#1c1c1a;color:#fff;text-decoration:none;padding:11px 22px;border-radius:10px;font-weight:600">Otevřít a schválit</a>
-    <p style="margin:18px 0 0;font-size:12.5px;color:#77756e">Po schválení dostane ${KREDITY_START} kreditů (1 kredit = 1 dotaz).</p></div>`;
+    <a href="${esc(odkaz)}" style="display:inline-block;background:#1c1c1a;color:#fff;text-decoration:none;padding:11px 22px;border-radius:10px;font-weight:600">Zobrazit účet</a>
+    <p style="margin:18px 0 0;font-size:12.5px;color:#77756e">Dostal ${KREDITY_START} kreditů (1 kredit = 1 dotaz). Pokud vypadá podezřele, můžete ho zablokovat.</p></div>`;
   await env.POSTA.send({
     to: env.ADMIN_EMAIL,
     from: { email: env.ODESILATEL || 'ucty@posta.pushbutton.cz', name: 'PushButtON' },
@@ -134,13 +135,12 @@ export async function obsluzUcty(req, env, ctx, { jeSpravce }) {
     if (heslo.length < 8) return json({ chyba: 'Heslo musí mít aspoň 8 znaků.' }, 400);
     const { n: zIp } = await env.DB.prepare('SELECT COUNT(*) AS n FROM ucty WHERE ip = ? AND vytvoreno > ?').bind(ip, ted - 864e5).first();
     if (zIp >= MAX_REGISTRACI_IP) return json({ chyba: 'Z této sítě už dnes vzniklo několik účtů. Zkuste to zítra.' }, 429);
-    const { n: ceka } = await env.DB.prepare("SELECT COUNT(*) AS n FROM ucty WHERE stav = 'ceka'").first();
-    if (ceka >= MAX_CEKAJICICH) return json({ chyba: 'Právě čeká na schválení příliš mnoho účtů. Zkuste to později.' }, 429);
     if (await env.DB.prepare('SELECT 1 FROM ucty WHERE email = ?').bind(email).first()) return json({ chyba: 'Účet s tímto e-mailem už existuje – přihlaste se.' }, 409);
     const sul = nahodne(16);
-    const u = { id: nahodne(12), email, jmeno, poznamka, stav: 'ceka', kredity: 0, pouzito: 0 };
-    await env.DB.prepare('INSERT INTO ucty (id, email, jmeno, heslo, sul, poznamka, stav, kredity, vytvoreno, ip) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)')
-      .bind(u.id, email, jmeno, await hashHesla(heslo, sul), sul, poznamka, 'ceka', ted, ip).run();
+    // Bez schvalování: účet je hned aktivní a dostane startovní kredity (ochrana: limit registrací z jedné IP za den)
+    const u = { id: nahodne(12), email, jmeno, poznamka, stav: 'aktivni', kredity: KREDITY_START, pouzito: 0 };
+    await env.DB.prepare('INSERT INTO ucty (id, email, jmeno, heslo, sul, poznamka, stav, kredity, vytvoreno, schvaleno, ip) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(u.id, email, jmeno, await hashHesla(heslo, sul), sul, poznamka, 'aktivni', KREDITY_START, ted, ted, ip).run();
     const token = await novaRelace(env, u.id);
     const zaklad = env.ZAKLAD_URL || url.origin;
     ctx.waitUntil(upozorniSpravce(env, u, zaklad).catch((e) => console.error('E-mail správci se neodeslal:', e?.message || e)));
@@ -179,12 +179,13 @@ export async function obsluzUcty(req, env, ctx, { jeSpravce }) {
     if (req.method === 'POST') {
       const f = await req.formData().catch(() => null);
       const akce = f?.get('akce');
-      if (['schvalit', 'zamitnout'].includes(akce)) { u = await zmenStav(env, id, akce); hlaska = akce === 'schvalit' ? `<p><b>Schváleno.</b> Účet má ${u.kredity} kreditů a může hned začít.</p>` : '<p><b>Zamítnuto.</b></p>'; }
+      if (['schvalit', 'zamitnout', 'blokovat'].includes(akce)) { u = await zmenStav(env, id, akce); hlaska = { schvalit: '<p><b>Účet je aktivní.</b></p>', zamitnout: '<p><b>Zamítnuto.</b></p>', blokovat: '<p><b>Účet je zablokovaný.</b> Nemůže se přihlásit ani posílat dotazy.</p>' }[akce]; }
     }
     const STAV = { ceka: 'čeká na schválení', aktivni: 'aktivní', zamitnuto: 'zamítnutý', blokovano: 'zablokovaný' };
     const tl = u.stav === 'ceka'
       ? '<form method="post" class="t"><button class="ano" name="akce" value="schvalit">Schválit</button><button class="ne" name="akce" value="zamitnout">Zamítnout</button></form>'
-      : u.stav === 'zamitnuto' ? '<form method="post" class="t"><button class="ano" name="akce" value="schvalit">Přesto schválit</button></form>' : '';
+      : u.stav === 'aktivni' ? '<form method="post" class="t"><button class="ne" name="akce" value="blokovat">Zablokovat účet</button></form>'
+      : '<form method="post" class="t"><button class="ano" name="akce" value="schvalit">Odblokovat</button></form>';
     return stranka('Účet ' + u.jmeno, `<h1>${u.stav === 'ceka' ? 'Nový účet' : 'Účet'}</h1>${hlaska}
       <dl><dt>Jméno</dt><dd>${esc(u.jmeno)}</dd><dt>E-mail</dt><dd>${esc(u.email)}</dd><dt>Poznámka</dt><dd>${esc(u.poznamka || '—')}</dd>
       <dt>Stav</dt><dd>${STAV[u.stav] || esc(u.stav)}</dd><dt>Kredity</dt><dd>${u.kredity} (použito ${u.pouzito})</dd></dl>${tl}
