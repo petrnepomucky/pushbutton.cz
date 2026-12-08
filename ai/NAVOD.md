@@ -104,6 +104,8 @@ Uživatel s účtem může v **Nastavení → Účet → Vlastní API klíč Ant
 
 Každý další push do větve `main`, který mění složku `ai/`, se nasadí automaticky.
 
+Nasazení teď zajišťuje **Cloudflare Workers Builds** přímo u workeru `ai-pushbutton-cz` (Settings → Builds: repozitář `petrnepomucky/pushbutton.cz`, větev `main`, Path `ai/`, Deploy command `npx wrangler deploy`). GitHub Actions workflow `cloudflare.yml` zůstává jako záloha. Když proběhne obojí, nevadí to, nasadí se stejná verze.
+
 ### Alternativa: příkazová řádka
 
 ```bash
